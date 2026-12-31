@@ -32,9 +32,11 @@ bun install
 bun run build        # builds packages/chat-dob to dist/
 bun run typecheck
 bun test             # bun test, files are **/*.test.ts
+bun run test:coverage # lcov + 95% coverage gate
+bun run test:mutation # Stryker mutation testing
 bun run lint
 bun run format
-bun run check        # lint + format:check + typecheck + test
+bun run check        # lint + format:check + typecheck + coverage gate
 ```
 
 ## Rules

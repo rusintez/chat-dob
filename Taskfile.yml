@@ -22,9 +22,19 @@ tasks:
       - bun run build
 
   check:
-    desc: Lint, format check, build, typecheck and test every workspace
+    desc: Lint, format check, build, typecheck, coverage gate and test every workspace
     cmds:
       - bun run check
+
+  coverage:
+    desc: Run tests with coverage and enforce the 95% gate
+    cmds:
+      - bun run test:coverage
+
+  mutation:
+    desc: Run Stryker mutation testing
+    cmds:
+      - bun run test:mutation
 
   lint:
     desc: Run oxlint
@@ -113,6 +123,11 @@ tasks:
     dir: examples/pi-durable-agent
     cmds:
       - bunx wrangler dev
+
+  test:
+    desc: Run tests without the coverage gate
+    cmds:
+      - bun test
 
   pack:
     desc: Build and pack the SDK tarball for a GitHub Release

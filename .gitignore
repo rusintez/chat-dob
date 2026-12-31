@@ -9,3 +9,6 @@ vendor/
 coverage/
 *.tgz
 .DS_Store
+
+.stryker-tmp/
+reports/

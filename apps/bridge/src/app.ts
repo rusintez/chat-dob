@@ -36,10 +36,7 @@ export const createApp = () =>
     .onError((error, c) => {
       const failure = classifyError(error);
       if (failure.status >= 500) {
-        const detail =
-          error instanceof Error
-            ? `${error.name}: ${error.message}`
-            : "unknown";
+        const detail = `${error.name}: ${error.message}`;
         const line = `${c.req.method} ${c.req.path} failed (${failure.status})`;
         console.error(`[bridge] ${line}: ${detail}`);
       }

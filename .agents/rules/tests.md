@@ -60,6 +60,22 @@ describe("clampLimit", () => {
 ```sh
 bun test                            # all tests
 bun test tests/store.test.ts        # one file
+bun run test:coverage               # lcov + 95% line/function gate
+bun run test:mutation               # Stryker mutation tests
 bun test --watch                    # local only; never in CI or subagent runs
 bun run check                       # full gate
 ```
+
+## Coverage and mutation gates
+
+- Coverage is measured with Bun's built-in lcov output and enforced by
+  `scripts/check-coverage.ts`: at least 95% lines and 95% functions over the
+  files included by its policy. Every included source file must be imported by
+  tests (missing coverage data fails). Covered modules should target ~100% and
+  cover edge branches, not just happy paths; only workerd-only runtime modules
+  are excluded, so do not add new exclusions without a documented reason.
+- Mutation testing uses Stryker (`stryker.config.json`) over the same source
+  scope with `bun test --bail=1` as the command runner. When you add tests for
+  a module, prefer assertions that kill mutants: exact values/ordering, error
+  cases, and boundary conditions. Run `bun run test:mutation` when you change
+  core logic; reports land in `reports/mutation/`.

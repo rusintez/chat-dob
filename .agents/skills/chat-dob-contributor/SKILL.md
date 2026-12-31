@@ -12,16 +12,20 @@ here instead of inventing new shapes.
 
 ```sh
 bun install
-bun run check                       # lint + format:check + typecheck + test
+bun run check                       # lint + format:check + typecheck + 95% coverage gate
 bun test tests/store.test.ts        # one file
+bun run test:coverage               # lcov + 95% coverage gate
+bun run test:mutation               # Stryker mutation testing
 bunx oxlint packages/chat-dob/src   # narrow lint
 bunx oxfmt packages/chat-dob/src    # format a subtree
 bun run build                       # packages/chat-dob -> dist/
 ```
 
 Gates: oxlint complexity <= 8 and <= 50 lines per function (tests exempt);
-oxfmt 80 columns, double quotes, semicolons, 2 spaces. Never use `any`,
-`@ts-ignore`, or disable comments.
+oxfmt 80 columns, double quotes, semicolons, 2 spaces; >=95% line and function
+coverage on the policy scope (`scripts/check-coverage.ts`, enforced by
+`bun run check`); mutation score thresholds in `stryker.config.json`. Never use
+`any`, `@ts-ignore`, or disable comments.
 
 ## Core types you must use
 

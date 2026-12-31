@@ -1,0 +1,47 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "testRunner": "command",
+  "commandRunner": {
+    "command": "bun test --bail=1"
+  },
+  "coverageAnalysis": "off",
+  "mutate": [
+    "packages/chat-dob/src/**/*.ts",
+    "apps/bridge/src/**/*.ts",
+    "!packages/chat-dob/src/core/bridge-do.ts",
+    "!packages/chat-dob/src/core/sql.ts",
+    "!packages/chat-dob/src/telegram/bridge.ts",
+    "!packages/chat-dob/src/telegram/types.ts",
+    "!packages/chat-dob/src/whatsapp/index.ts",
+    "!packages/chat-dob/src/whatsapp/media-workflow.ts",
+    "!packages/chat-dob/src/whatsapp/qr.ts",
+    "!packages/chat-dob/src/whatsapp/wa-bridge.ts",
+    "!packages/chat-dob/src/whatsapp/wa-types.ts",
+    "!packages/chat-dob/src/whatsapp/shims/**",
+    "!packages/chat-dob/src/**/index.ts",
+    "!apps/bridge/src/index.ts",
+    "!**/*.d.ts"
+  ],
+  "thresholds": {
+    "high": 90,
+    "low": 85,
+    "break": 80
+  },
+  "reporters": ["clear-text", "progress", "html", "json"],
+  "htmlReporter": {
+    "fileName": "reports/mutation/index.html"
+  },
+  "jsonReporter": {
+    "fileName": "reports/mutation/report.json"
+  },
+  "tempDirName": ".stryker-tmp",
+  "concurrency": 4,
+  "timeoutFactor": 2,
+  "timeoutMS": 30000,
+  "ignorePatterns": [
+    "coverage/**",
+    "reports/**",
+    ".stryker-tmp/**",
+    "vendor/**"
+  ]
+}

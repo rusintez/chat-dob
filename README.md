@@ -146,8 +146,14 @@ Telegram (`@rusintez/chat-dob/telegram`):
 ## Status and limitations
 
 - Unit tests cover core store/delivery/client, WhatsApp normalization/media/
-  policy, Telegram normalization/session/errors, Chat SDK adapter, agents
-  inbox/harness helpers, and the bridge app routes. Run `bun test`.
+  policy, Telegram normalization/map/session/errors, Chat SDK adapter, agents
+  inbox/harness/tools, and the bridge app routes. Run `bun test`.
+- Coverage is gated at 95% lines and 95% functions (`bun run test:coverage`,
+  enforced by `bun run check`) over the SDK and bridge app source, excluding
+  workerd-only runtime modules (`core/bridge-do.ts`, the driver DO classes,
+  the media workflow, and Baileys shims). Mutation testing uses Stryker
+  (`bun run test:mutation`) with reports in `reports/mutation/` and thresholds
+  in `stryker.config.json`.
 - Live WhatsApp behavior (pairing, sync, media, reconnects) was verified in the
   originating spike; re-verify after deploying your own account. Do not assume
   zero-ban risk.
@@ -168,12 +174,14 @@ Telegram (`@rusintez/chat-dob/telegram`):
 
 ```sh
 bun install
-bun run build       # packages/chat-dob -> dist/ (also vendors baileys-core wasm)
-bun run typecheck   # builds, then typechecks every workspace
-bun test
+bun run build         # packages/chat-dob -> dist/ (also vendors baileys-core wasm)
+bun run typecheck     # builds, then typechecks every workspace
+bun test              # tests only
+bun run test:coverage # lcov + 95% line/function gate
+bun run test:mutation # Stryker mutation testing (reports/mutation/)
 bun run lint
 bun run format
-bun run check       # everything
+bun run check         # lint + format + typecheck + coverage gate
 ```
 
 Rules and code-pattern skills for contributors live in `.agents/` (`AGENTS.md`,

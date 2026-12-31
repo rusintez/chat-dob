@@ -32,18 +32,21 @@ import {
   webhookBodySchema,
 } from "../src/schemas.ts";
 
+const parseMessageLimit = (raw: string | undefined) => {
+  const input = raw === undefined ? {} : { limit: raw };
+  return messageQuerySchema.parse(input).limit;
+};
+
 describe("query schemas", () => {
   it("applies and clamps message limits", () => {
-    const parse = (raw: string | undefined) =>
-      messageQuerySchema.parse(raw === undefined ? {} : { limit: raw }).limit;
-    expect(parse(undefined)).toBe(DEFAULT_MESSAGE_LIMIT);
-    expect(parse("  ")).toBe(DEFAULT_MESSAGE_LIMIT);
-    expect(parse("abc")).toBe(DEFAULT_MESSAGE_LIMIT);
-    expect(parse("10")).toBe(10);
-    expect(parse("0")).toBe(1);
-    expect(parse("-5")).toBe(1);
-    expect(parse("99999")).toBe(MAX_MESSAGE_LIMIT);
-    expect(parse("12.9")).toBe(12);
+    expect(parseMessageLimit(undefined)).toBe(DEFAULT_MESSAGE_LIMIT);
+    expect(parseMessageLimit("  ")).toBe(DEFAULT_MESSAGE_LIMIT);
+    expect(parseMessageLimit("abc")).toBe(DEFAULT_MESSAGE_LIMIT);
+    expect(parseMessageLimit("10")).toBe(10);
+    expect(parseMessageLimit("0")).toBe(1);
+    expect(parseMessageLimit("-5")).toBe(1);
+    expect(parseMessageLimit("99999")).toBe(MAX_MESSAGE_LIMIT);
+    expect(parseMessageLimit("12.9")).toBe(12);
     expect(chatsQuerySchema.parse({}).limit).toBe(DEFAULT_MESSAGE_LIMIT);
   });
 

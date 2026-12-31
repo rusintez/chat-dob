@@ -13,9 +13,10 @@
 
 ## Dependencies
 
-- Tooling (`typescript`, `oxlint`, `oxfmt`, `@types/*`, `@cloudflare/workers-types`)
-  lives in the root `devDependencies`, not in individual packages, unless a
-  package needs its own dev-only types for tests.
+- Tooling (`typescript`, `oxlint`, `oxfmt`, `@stryker-mutator/core`,
+  `@types/*`, `@cloudflare/workers-types`) lives in the root
+  `devDependencies`, not in individual packages, unless a package needs its own
+  dev-only types for tests.
 - Runtime dependencies belong to the package that imports them. SDK peers
   (`chat`, `agents`, `@earendil-works/pi-durable`, `@earendil-works/pi-ai`)
   are optional peer dependencies and must never be required by `core` or a
@@ -62,10 +63,29 @@
 - Tasks call bun scripts or wrangler; they do not reimplement logic.
 - GitHub Actions call the same bun scripts so CI and local do not drift.
 
+## Coverage and mutation testing
+
+- `bun run test:coverage` runs `bun test --coverage --coverage-reporter=lcov`
+  and gates line and function coverage at 95% with
+  `scripts/check-coverage.ts`. The policy excludes workerd-only runtime modules
+  (`core/bridge-do.ts`, `whatsapp/wa-bridge.ts`, `whatsapp/media-workflow.ts`,
+  `telegram/bridge.ts`, `whatsapp/shims/**`), barrels and type-only files.
+  Every other `packages/chat-dob/src` and `apps/bridge/src` file must be
+  imported by tests; missing lcov data fails the gate.
+- `bun run check` ends with `test:coverage`, so CI enforces the 95% gate.
+- `bun run test:mutation` runs Stryker (`@stryker-mutator/core`) with the
+  `command` test runner (`bun test --bail=1`), mutating the same source scope
+  as the coverage policy. Reports go to `reports/mutation/`; thresholds are
+  configured in `stryker.config.json`. `.github/workflows/mutation.yml` runs it
+  weekly and on `workflow_dispatch` and uploads the report artifact.
+
 ## CI
 
 - `.github/workflows/ci.yml`: Bun 1.5.0, `bun install --frozen-lockfile`,
-  `bun run check`. No dependency cache (install is fast; simpler workflow).
+  `bun run check` (lint, format, typecheck, 95% coverage gate, tests). No
+  dependency cache (install is fast; simpler workflow).
+- `.github/workflows/mutation.yml`: scheduled/manual Stryker run, uploads
+  `reports/mutation`.
 - `.github/workflows/release.yml`: on `v*` tags, build, test, pack
   `packages/chat-dob`, and attach the tarball to the GitHub Release.
 - Do not weaken CI to make a change pass.
