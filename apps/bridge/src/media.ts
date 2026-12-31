@@ -7,12 +7,12 @@ const INLINE_KINDS: ReadonlySet<string> = new Set([
   "sticker",
 ]);
 
-function isSafeFileNameCode(code: number): boolean {
+const isSafeFileNameCode = (code: number): boolean => {
   if (code < 0x20 || code === 0x7f) return false;
   return code !== 0x22 && code !== 0x2f && code !== 0x5c;
-}
+};
 
-export function sanitizeFileName(name: string): string {
+export const sanitizeFileName = (name: string): string => {
   let out = "";
   for (const char of name) {
     const code = char.codePointAt(0) ?? 0;
@@ -20,28 +20,28 @@ export function sanitizeFileName(name: string): string {
   }
   const cleaned = out.trim();
   return cleaned.length > 0 ? cleaned : "media";
-}
+};
 
-export function fileNameFor(row: {
+export const getFileNameFor = (row: {
   readonly fileName: string | null;
   readonly messageId: string;
-}): string {
+}): string => {
   return row.fileName ?? row.messageId;
-}
+};
 
-export function buildContentDisposition({
+export const buildContentDisposition = ({
   fileName,
   inline,
 }: {
   readonly fileName: string;
   readonly inline: boolean;
-}): string {
+}): string => {
   const safe = sanitizeFileName(fileName);
   const type = inline ? "inline" : "attachment";
   return `${type}; filename="${safe}"`;
-}
+};
 
-export function buildMediaHeaders({
+export const buildMediaHeaders = ({
   row,
   size,
   contentType,
@@ -49,7 +49,7 @@ export function buildMediaHeaders({
   readonly row: IBridgeMediaRow;
   readonly size: number;
   readonly contentType?: string | undefined;
-}): Headers {
+}): Headers => {
   const headers = new Headers();
   const mime = contentType ?? row.mime ?? "application/octet-stream";
   headers.set("content-type", mime);
@@ -57,11 +57,11 @@ export function buildMediaHeaders({
   headers.set(
     "content-disposition",
     buildContentDisposition({
-      fileName: fileNameFor(row),
+      fileName: getFileNameFor(row),
       inline: INLINE_KINDS.has(row.kind),
     }),
   );
   headers.set("cache-control", "private, no-store");
   headers.set("x-content-type-options", "nosniff");
   return headers;
-}
+};

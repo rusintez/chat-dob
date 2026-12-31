@@ -14,37 +14,37 @@ export type ICreateBridgeToolsOptions = {
   readonly client: IBridgeClient;
 };
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+const isRecord = (value: unknown): value is Record<string, unknown> => {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+};
 
-function readRequiredString(args: unknown, key: string): string {
+const readRequiredString = (args: unknown, key: string): string => {
   if (!isRecord(args)) throw new Error("tool arguments must be an object");
   const value = args[key];
   if (typeof value !== "string" || value.length === 0) {
     throw new Error(`missing string argument: ${key}`);
   }
   return value;
-}
+};
 
-function readOptionalString(args: unknown, key: string): string | undefined {
+const readOptionalString = (args: unknown, key: string): string | undefined => {
   if (!isRecord(args)) return undefined;
   const value = args[key];
   return typeof value === "string" && value.length > 0 ? value : undefined;
-}
+};
 
-function readLimit(args: unknown, fallback: number): number {
+const readLimit = (args: unknown, fallback: number): number => {
   if (!isRecord(args)) return fallback;
   const value = args.limit;
   if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
   return Math.min(Math.max(Math.floor(value), 1), 100);
-}
+};
 
-function textResult(text: string) {
+const createTextResult = (text: string) => {
   return { output: [{ type: "text" as const, text }] };
-}
+};
 
-function createSendMessageTool(client: IBridgeClient): ToolRegistration {
+const createSendMessageTool = (client: IBridgeClient): ToolRegistration => {
   return defineTool({
     name: "send_message",
     description: "Send a text message through the chat bridge to a chat id.",
@@ -61,12 +61,12 @@ function createSendMessageTool(client: IBridgeClient): ToolRegistration {
       const to = readRequiredString(args, "to");
       const text = readRequiredString(args, "text");
       await client.send({ to, text });
-      return textResult(`sent message to ${to}`);
+      return createTextResult(`sent message to ${to}`);
     },
   });
-}
+};
 
-function createListChatsTool(client: IBridgeClient): ToolRegistration {
+const createListChatsTool = (client: IBridgeClient): ToolRegistration => {
   return defineTool({
     name: "list_chats",
     description: "List recent bridge chats with their message counts.",
@@ -80,17 +80,17 @@ function createListChatsTool(client: IBridgeClient): ToolRegistration {
     execute: async (args) => {
       const limit = readLimit(args, DEFAULT_CHAT_LIMIT);
       const chats = await client.chats(limit);
-      if (chats.length === 0) return textResult("no chats");
+      if (chats.length === 0) return createTextResult("no chats");
       const lines = chats.map(
         (chat) =>
           `${chat.id}: ${chat.name ?? "(unnamed)"} (${chat.messages} messages)`,
       );
-      return textResult(lines.join("\n"));
+      return createTextResult(lines.join("\n"));
     },
   });
-}
+};
 
-function createSearchMessagesTool(client: IBridgeClient): ToolRegistration {
+const createSearchMessagesTool = (client: IBridgeClient): ToolRegistration => {
   return defineTool({
     name: "search_messages",
     description: "Search recent bridge messages for a text query.",
@@ -117,28 +117,28 @@ function createSearchMessagesTool(client: IBridgeClient): ToolRegistration {
           row.body.toLowerCase().includes(query) ||
           (row.sender?.toLowerCase().includes(query) ?? false),
       );
-      if (matches.length === 0) return textResult("no matching messages");
+      if (matches.length === 0) return createTextResult("no matching messages");
       const lines = matches.map((row) => `[${row.chat}#${row.id}] ${row.body}`);
-      return textResult(lines.join("\n"));
+      return createTextResult(lines.join("\n"));
     },
   });
-}
+};
 
-export function createBridgeTools({
+export const createBridgeTools = ({
   client,
-}: ICreateBridgeToolsOptions): ToolRegistration[] {
+}: ICreateBridgeToolsOptions): ToolRegistration[] => {
   return [
     createSendMessageTool(client),
     createListChatsTool(client),
     createSearchMessagesTool(client),
   ];
-}
+};
 
-export function createBridgeExtension({
+export const createBridgeExtension = ({
   client,
-}: ICreateBridgeToolsOptions): Extension {
+}: ICreateBridgeToolsOptions): Extension => {
   return defineExtension({
     name: "chat-dob-bridge",
     tools: createBridgeTools({ client }),
   });
-}
+};

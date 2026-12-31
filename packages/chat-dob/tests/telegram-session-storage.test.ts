@@ -3,25 +3,25 @@ import { describe, expect, it } from "bun:test";
 import { createTgSessionStorage } from "../src/telegram/session-storage.ts";
 import { createFakeSql } from "./fake-sql.ts";
 
-function bytes(...values: number[]): Uint8Array {
+const createBytes = (...values: number[]): Uint8Array => {
   return new Uint8Array(values);
-}
+};
 
 describe("telegram session storage", () => {
   it("roundtrips kv values and deletes them", async () => {
     const sql = createFakeSql();
     const storage = createTgSessionStorage({ sql });
-    await storage.kv.set("alpha", bytes(1, 2, 3));
+    await storage.kv.set("alpha", createBytes(1, 2, 3));
     expect(Array.from((await storage.kv.get("alpha")) ?? [])).toEqual([
       1, 2, 3,
     ]);
     expect(await storage.kv.get("missing")).toBeNull();
-    await storage.kv.set("alpha", bytes(9));
+    await storage.kv.set("alpha", createBytes(9));
     expect(Array.from((await storage.kv.get("alpha")) ?? [])).toEqual([9]);
     await storage.kv.delete("alpha");
     expect(await storage.kv.get("alpha")).toBeNull();
-    await storage.kv.set("one", bytes(1));
-    await storage.kv.set("two", bytes(2));
+    await storage.kv.set("one", createBytes(1));
+    await storage.kv.set("two", createBytes(2));
     await storage.kv.deleteAll();
     expect(await storage.kv.get("one")).toBeNull();
     expect(await storage.kv.get("two")).toBeNull();
@@ -31,7 +31,7 @@ describe("telegram session storage", () => {
     const sql = createFakeSql();
     const storage = createTgSessionStorage({ sql });
     expect(storage.hasAuthKey()).toBe(false);
-    await storage.authKeys.set(2, bytes(4, 5));
+    await storage.authKeys.set(2, createBytes(4, 5));
     expect(storage.hasAuthKey()).toBe(true);
     expect(Array.from((await storage.authKeys.get(2)) ?? [])).toEqual([4, 5]);
     expect(await storage.authKeys.get(3)).toBeNull();
@@ -39,7 +39,7 @@ describe("telegram session storage", () => {
     expect(await storage.authKeys.get(2)).toBeNull();
     expect(storage.hasAuthKey()).toBe(false);
 
-    await storage.authKeys.setTemp(2, 1, bytes(7), 100);
+    await storage.authKeys.setTemp(2, 1, createBytes(7), 100);
     expect(
       Array.from((await storage.authKeys.getTemp(2, 1, 99)) ?? []),
     ).toEqual([7]);
@@ -47,13 +47,13 @@ describe("telegram session storage", () => {
     await storage.authKeys.setTemp(2, 1, null, 0);
     expect(await storage.authKeys.getTemp(2, 1, 0)).toBeNull();
 
-    await storage.authKeys.set(1, bytes(1));
-    await storage.authKeys.setTemp(1, 0, bytes(2), 500);
+    await storage.authKeys.set(1, createBytes(1));
+    await storage.authKeys.setTemp(1, 0, createBytes(2), 500);
     await storage.authKeys.deleteByDc(1);
     expect(await storage.authKeys.get(1)).toBeNull();
     expect(await storage.authKeys.getTemp(1, 0, 0)).toBeNull();
 
-    await storage.authKeys.set(2, bytes(3));
+    await storage.authKeys.set(2, createBytes(3));
     await storage.authKeys.deleteAll();
     expect(await storage.authKeys.get(2)).toBeNull();
   });
@@ -68,7 +68,7 @@ describe("telegram session storage", () => {
       usernames: ["Dana", "dana_bot"],
       updated: 1700,
       phone: "+15550001",
-      complete: bytes(8, 9),
+      complete: createBytes(8, 9),
     });
     const byId = await storage.peers.getById(42);
     expect(byId?.id).toBe(42);
@@ -88,7 +88,7 @@ describe("telegram session storage", () => {
       isMin: true,
       usernames: [],
       updated: 1,
-      complete: bytes(1),
+      complete: createBytes(1),
     });
     const minPeer = await storage.peers.getById(7);
     expect(minPeer?.isMin).toBe(true);
@@ -116,15 +116,15 @@ describe("telegram session storage", () => {
   it("persists over the same sql across adapter instances and wipes", async () => {
     const sql = createFakeSql();
     const first = createTgSessionStorage({ sql });
-    await first.kv.set("session", bytes(3, 1, 4));
-    await first.authKeys.set(2, bytes(6));
+    await first.kv.set("session", createBytes(3, 1, 4));
+    await first.authKeys.set(2, createBytes(6));
     await first.peers.store({
       id: 9,
       accessHash: "77",
       isMin: false,
       usernames: ["alice"],
       updated: 9,
-      complete: bytes(2),
+      complete: createBytes(2),
     });
 
     const second = createTgSessionStorage({ sql });

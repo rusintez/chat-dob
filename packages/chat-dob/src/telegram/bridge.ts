@@ -104,27 +104,27 @@ type ITgMappedChat = {
   readonly peer?: InputPeerLike | undefined;
 };
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+const isRecord = (value: unknown): value is Record<string, unknown> => {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+};
 
-function isMeInfo(value: unknown): value is ITgMeInfo {
+const isMeInfo = (value: unknown): value is ITgMeInfo => {
   if (!isRecord(value)) return false;
   if (typeof value["id"] !== "string") return false;
   if (typeof value["displayName"] !== "string") return false;
   const username = value["username"];
   return username === null || typeof username === "string";
-}
+};
 
-function parseMessageId(value: string): number {
+const parseMessageId = (value: string): number => {
   const id = Number(value);
   if (!Number.isInteger(id) || id <= 0) {
     throw new Error(`invalid telegram message id: ${value}`);
   }
   return id;
-}
+};
 
-function createLoginState(method: ITgLoginMethod | null): ITgLoginState {
+const createLoginState = (method: ITgLoginMethod | null): ITgLoginState => {
   const phase: ITgLoginPhase =
     method === "qr" ? "qr" : method === "phone" ? "scanned" : "idle";
   return {
@@ -136,7 +136,7 @@ function createLoginState(method: ITgLoginMethod | null): ITgLoginState {
     phoneCodeHash: null,
     attempt: 0,
   };
-}
+};
 
 /**
  * Telegram MTProto user-account driver (mtcute) over a Durable Object.

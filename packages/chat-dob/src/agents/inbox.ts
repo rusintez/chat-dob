@@ -20,36 +20,36 @@ export type IBridgeInbox = {
   reset(): void;
 };
 
-function parseCursor(raw: string | undefined): number {
+const parseCursor = (raw: string | undefined): number => {
   if (raw === undefined) return 0;
   const parsed = Number.parseInt(raw, 10);
   return Number.isFinite(parsed) ? parsed : 0;
-}
+};
 
-function readCursor(sql: ISql): number {
+const readCursor = (sql: ISql): number => {
   const rows = sql
     .exec<{ v: string }>("SELECT v FROM bridge_inbox WHERE k = ?", CURSOR_KEY)
     .toArray();
   return parseCursor(rows[0]?.v);
-}
+};
 
-function writeCursor({
+const writeCursor = ({
   sql,
   cursor,
 }: {
   readonly sql: ISql;
   readonly cursor: number;
-}): void {
+}): void => {
   sql.exec(
     "INSERT OR REPLACE INTO bridge_inbox (k, v) VALUES (?, ?)",
     CURSOR_KEY,
     String(cursor),
   );
-}
+};
 
-export function createBridgeInbox({
+export const createBridgeInbox = ({
   sql,
-}: ICreateBridgeInboxOptions): IBridgeInbox {
+}: ICreateBridgeInboxOptions): IBridgeInbox => {
   sql.exec(
     "CREATE TABLE IF NOT EXISTS bridge_inbox (k TEXT PRIMARY KEY, v TEXT)",
   );
@@ -66,4 +66,4 @@ export function createBridgeInbox({
       sql.exec("DELETE FROM bridge_inbox WHERE k = ?", CURSOR_KEY);
     },
   };
-}
+};

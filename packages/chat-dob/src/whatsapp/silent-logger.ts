@@ -2,7 +2,7 @@ import type { UserFacingSocketConfig } from "baileys";
 
 export type IBaileysLogger = NonNullable<UserFacingSocketConfig["logger"]>;
 
-function createLogger(): IBaileysLogger {
+const createLogger = (): IBaileysLogger => {
   return {
     level: "silent",
     child: () => createLogger(),
@@ -12,9 +12,9 @@ function createLogger(): IBaileysLogger {
     warn: () => undefined,
     error: () => undefined,
   };
-}
+};
 
 /** Baileys' logger shape without writing anything. The bridge records events. */
-export function createSilentLogger(): IBaileysLogger {
+export const createSilentLogger = (): IBaileysLogger => {
   return createLogger();
-}
+};

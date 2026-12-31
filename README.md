@@ -93,7 +93,7 @@ check, packs `packages/chat-dob`, and attaches the tarball to the release (and
 publishes to npm only when an `NPM_TOKEN` secret exists).
 
 ```sh
-bun add https://github.com/rusintez/chat-dob/releases/download/v0.3.0/chat-dob-0.3.0.tgz
+bun add https://github.com/rusintez/chat-dob/releases/download/v0.4.0/chat-dob-0.4.0.tgz
 ```
 
 Use it from a Cloudflare Agent:

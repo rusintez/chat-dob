@@ -88,35 +88,37 @@ export type IEnv = {
 
 export const DEFAULT_BRIDGE_ID = "default";
 
-export function resolveBridgeId(env: IEnv): string {
+export const resolveBridgeId = (env: IEnv): string => {
   const id = env.BRIDGE_ID?.trim();
   return id ? id : DEFAULT_BRIDGE_ID;
-}
+};
 
-export function driverOf(env: IEnv): IBridgeDriverChoice {
+export const getDefaultDriver = (env: IEnv): IBridgeDriverChoice => {
   const raw = env.BRIDGE_DRIVER?.trim().toLowerCase();
   return raw === "tg" ? "tg" : "wa";
-}
+};
 
-export function parseDriverChoice(
+export const parseDriverChoice = (
   value: string | undefined,
-): IBridgeDriverChoice | null {
+): IBridgeDriverChoice | null => {
   const raw = value?.trim().toLowerCase();
   if (raw === "wa" || raw === "tg") return raw;
   return null;
-}
+};
 
 // `/api/whatsapp/*` and `/api/telegram/*` are the canonical driver-scoped APIs.
-export function driverChoiceOfRoute(name: string): IBridgeDriverChoice | null {
+export const getDriverChoiceOfRoute = (
+  name: string,
+): IBridgeDriverChoice | null => {
   if (name === "whatsapp") return "wa";
   if (name === "telegram") return "tg";
   return null;
-}
+};
 
-export function getStub(
+export const getStub = (
   env: IEnv,
-  driver: IBridgeDriverChoice = driverOf(env),
-): IBridgeRpc {
+  driver: IBridgeDriverChoice = getDefaultDriver(env),
+): IBridgeRpc => {
   if (driver === "tg") {
     const namespace = env.TG_SYNC;
     if (!namespace) {
@@ -125,10 +127,10 @@ export function getStub(
     return namespace.get(namespace.idFromName(resolveBridgeId(env)));
   }
   return env.WA_SYNC.get(env.WA_SYNC.idFromName(resolveBridgeId(env)));
-}
+};
 
-export function getTgStub(env: IEnv): ITgBridgeStub | null {
+export const getTgStub = (env: IEnv): ITgBridgeStub | null => {
   const namespace = env.TG_SYNC;
   if (!namespace) return null;
   return namespace.get(namespace.idFromName(resolveBridgeId(env)));
-}
+};

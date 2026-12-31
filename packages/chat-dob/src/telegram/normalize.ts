@@ -67,47 +67,49 @@ const MEDIA_KIND_BY_TYPE: Record<string, ITgMediaKind> = {
   poll: "poll",
 };
 
-export function mediaKindFromType(type: string): ITgMediaKind {
+export const getMediaKindFromType = (type: string): ITgMediaKind => {
   return MEDIA_KIND_BY_TYPE[type] ?? "other";
-}
+};
 
 /** Build `tg:<chatId>[:<topicId>]` from marked Telegram peer ids. */
-export function formatTgChatId({
+export const formatTgChatId = ({
   chatId,
   topicId,
 }: {
   chatId: string | number;
   topicId?: string | number | null | undefined;
-}): string {
+}): string => {
   const base = `tg:${String(chatId)}`;
   if (topicId === null || topicId === undefined || topicId === "") return base;
   return `${base}:${String(topicId)}`;
-}
+};
 
-function parseChatPart(value: string, part: string): number {
+const parseChatPart = (value: string, part: string): number => {
   const chatId = Number(part);
   if (!Number.isInteger(chatId) || chatId === 0) {
     throw new Error(`invalid telegram chat id: ${value}`);
   }
   return chatId;
-}
+};
 
-function parseTopicPart(
+const parseTopicPart = (
   value: string,
   part: string | undefined,
-): number | null {
+): number | null => {
   if (part === undefined || part === "") return null;
   const topicId = Number(part);
   if (!Number.isInteger(topicId) || topicId <= 0) {
     throw new Error(`invalid telegram topic id: ${value}`);
   }
   return topicId;
-}
+};
 
-export function parseTgChatId(value: string): {
+export const parseTgChatId = (
+  value: string,
+): {
   readonly chatId: number;
   readonly topicId: number | null;
-} {
+} => {
   if (!value.startsWith("tg:")) {
     throw new Error(`invalid telegram chat id: ${value}`);
   }
@@ -117,17 +119,17 @@ export function parseTgChatId(value: string): {
     chatId: parseChatPart(value, parts[0] ?? ""),
     topicId: parseTopicPart(value, parts[1]),
   };
-}
+};
 
-function formatDurationSuffix(value: number | null | undefined): string {
+const formatDurationSuffix = (value: number | null | undefined): string => {
   if (value === null || value === undefined) return "";
   if (!Number.isFinite(value) || value <= 0) return "";
   return ` ${Math.max(1, Math.round(value))}s`;
-}
+};
 
-function formatOther(): string {
+const formatOther = (): string => {
   return "[media]";
-}
+};
 
 const MEDIA_FORMATTERS: Record<ITgMediaKind, (media: ITgMediaInput) => string> =
   {
@@ -160,17 +162,19 @@ const MEDIA_FORMATTERS: Record<ITgMediaKind, (media: ITgMediaInput) => string> =
     other: formatOther,
   };
 
-export function formatTgMediaSummary(media: ITgMediaInput): string {
+export const formatTgMediaSummary = (media: ITgMediaInput): string => {
   const formatter = MEDIA_FORMATTERS[media.kind] ?? formatOther;
   return formatter(media);
-}
+};
 
-function truncate(text: string, max: number): string {
+const truncate = (text: string, max: number): string => {
   return text.length > max ? `${text.slice(0, max)}...` : text;
-}
+};
 
 /** Normalize a non-service Telegram message into the bridge message row. */
-export function normalizeTgMessage(input: ITgMessageInput): IBridgeMessageRow {
+export const normalizeTgMessage = (
+  input: ITgMessageInput,
+): IBridgeMessageRow => {
   const chat = formatTgChatId({
     chatId: input.chatId,
     topicId: input.topicId,
@@ -188,10 +192,10 @@ export function normalizeTgMessage(input: ITgMessageInput): IBridgeMessageRow {
     kind: media ? media.kind : "text",
     body: parts.length > 0 ? parts.join(" ") : "[empty]",
   };
-}
+};
 
 /** Live `"message"` event with the `IWebhookEventPayload` shape. */
-export function buildTgMessageEvent({
+export const buildTgMessageEvent = ({
   row,
   sentByBridge,
   ts,
@@ -199,7 +203,7 @@ export function buildTgMessageEvent({
   row: IBridgeMessageRow;
   sentByBridge: boolean;
   ts: number;
-}): IBridgeEventDraft {
+}): IBridgeEventDraft => {
   const payload: IWebhookEventPayload = { ...row, sentByBridge };
   return {
     ts,
@@ -209,9 +213,9 @@ export function buildTgMessageEvent({
     summary: `message: ${truncate(row.body, 120)}`,
     payload,
   };
-}
+};
 
-export function buildTgMessageUpdateEvent({
+export const buildTgMessageUpdateEvent = ({
   chat,
   id,
   sentByBridge,
@@ -223,7 +227,7 @@ export function buildTgMessageUpdateEvent({
   sentByBridge: boolean;
   ts: number;
   body?: string | null | undefined;
-}): IBridgeEventDraft {
+}): IBridgeEventDraft => {
   const summary = body ? `edit: ${truncate(body, 120)}` : `edit: ${id}`;
   return {
     ts,
@@ -233,9 +237,9 @@ export function buildTgMessageUpdateEvent({
     summary,
     payload: { id, chat, sentByBridge },
   };
-}
+};
 
-export function buildTgMessageDeleteEvent({
+export const buildTgMessageDeleteEvent = ({
   chat,
   id,
   sentByBridge,
@@ -245,7 +249,7 @@ export function buildTgMessageDeleteEvent({
   id: string;
   sentByBridge: boolean;
   ts: number;
-}): IBridgeEventDraft {
+}): IBridgeEventDraft => {
   return {
     ts,
     kind: "message.delete",
@@ -254,9 +258,9 @@ export function buildTgMessageDeleteEvent({
     summary: `delete: ${id}`,
     payload: { id, chat, sentByBridge },
   };
-}
+};
 
-export function buildTgReactionEvent({
+export const buildTgReactionEvent = ({
   chat,
   id,
   emoji,
@@ -268,7 +272,7 @@ export function buildTgReactionEvent({
   emoji: string | null;
   sentByBridge: boolean;
   ts: number;
-}): IBridgeEventDraft {
+}): IBridgeEventDraft => {
   const label = emoji ?? "removed";
   return {
     ts,
@@ -278,19 +282,19 @@ export function buildTgReactionEvent({
     summary: `reaction ${label} on ${id}`,
     payload: { id, chat, sentByBridge, emoji },
   };
-}
+};
 
 /** Lowercase slug used for `tg.*` service event kinds. */
-export function normalizeServiceAction(action: string): string {
+export const normalizeServiceAction = (action: string): string => {
   const slug = action
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "_")
     .replace(/^_+|_+$/g, "");
   return slug.length > 0 ? slug : "service";
-}
+};
 
-export function buildTgServiceEvent({
+export const buildTgServiceEvent = ({
   chat,
   sender,
   action,
@@ -302,7 +306,7 @@ export function buildTgServiceEvent({
   action: string;
   detail?: string | null | undefined;
   ts: number;
-}): IBridgeEventDraft {
+}): IBridgeEventDraft => {
   const slug = normalizeServiceAction(action);
   const summary = detail ? `${slug}: ${truncate(detail, 160)}` : slug;
   return {
@@ -313,52 +317,56 @@ export function buildTgServiceEvent({
     summary,
     payload: { action: slug, detail: detail ?? null },
   };
-}
+};
 
-function toNullableText(value: string | null | undefined): string | null {
+const normalizeNullableText = (
+  value: string | null | undefined,
+): string | null => {
   return value ?? null;
-}
+};
 
-function toNullableSize(value: number | null | undefined): number | null {
+const normalizeNullableSize = (
+  value: number | null | undefined,
+): number | null => {
   return value ?? null;
-}
+};
 
-function toTextOrEmpty(value: string | null | undefined): string {
+const normalizeTextOrEmpty = (value: string | null | undefined): string => {
   return value ?? "";
-}
+};
 
-function buildMediaDraft({
+const buildMediaDraft = ({
   message,
   media,
 }: {
   message: ITgMessageInput;
   media: ITgMediaInput;
-}): IBridgeMediaDraft {
+}): IBridgeMediaDraft => {
   return {
     chat: formatTgChatId({ chatId: message.chatId, topicId: message.topicId }),
     messageId: message.id,
     kind: media.kind,
     fromMe: message.fromMe,
     participant: message.sender,
-    mime: toNullableText(media.mime),
-    fileName: toNullableText(media.fileName),
-    size: toNullableSize(media.size),
-    mediaKey: toTextOrEmpty(media.mediaKey),
-    directPath: toNullableText(media.directPath),
-    url: toNullableText(media.url),
+    mime: normalizeNullableText(media.mime),
+    fileName: normalizeNullableText(media.fileName),
+    size: normalizeNullableSize(media.size),
+    mediaKey: normalizeTextOrEmpty(media.mediaKey),
+    directPath: normalizeNullableText(media.directPath),
+    url: normalizeNullableText(media.url),
     ts: message.ts,
   };
-}
+};
 
 /** Media draft for live rows; polls have no downloadable file. */
-export function normalizeTgMediaDraft({
+export const normalizeTgMediaDraft = ({
   message,
   media,
 }: {
   message: ITgMessageInput;
   media?: ITgMediaInput | null | undefined;
-}): IBridgeMediaDraft | null {
+}): IBridgeMediaDraft | null => {
   const chosen = media ?? message.media ?? null;
   if (!chosen || chosen.kind === "poll") return null;
   return buildMediaDraft({ message, media: chosen });
-}
+};

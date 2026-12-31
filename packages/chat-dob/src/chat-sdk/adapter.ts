@@ -35,7 +35,7 @@ import {
   renderBridgePostableMessage,
 } from "./message.ts";
 import {
-  channelIdFromBridgeThreadId,
+  getChannelIdFromBridgeThreadId,
   decodeBridgeThreadId,
   encodeBridgeThreadId,
   type IBridgeDriver,
@@ -55,47 +55,47 @@ const DEFAULT_FETCH_LIMIT = 50;
 const MAX_FETCH_LIMIT = 200;
 const SIGNATURE_HEADER = "x-chat-dob-signature";
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+const isRecord = (value: unknown): value is Record<string, unknown> => {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+};
 
-function readTopicId(payload: unknown): string | undefined {
+const readTopicId = (payload: unknown): string | undefined => {
   if (!isRecord(payload)) return undefined;
   const topicId = payload.topicId;
   return typeof topicId === "string" && topicId.length > 0
     ? topicId
     : undefined;
-}
+};
 
-function clampFetchLimit(limit: number | undefined): number {
+const clampFetchLimit = (limit: number | undefined): number => {
   if (limit === undefined || !Number.isFinite(limit))
     return DEFAULT_FETCH_LIMIT;
   return Math.min(Math.max(Math.floor(limit), 1), MAX_FETCH_LIMIT);
-}
+};
 
-function parseCursor(cursor: string | undefined): number | undefined {
+const parseCursor = (cursor: string | undefined): number | undefined => {
   if (cursor === undefined) return undefined;
   const parsed = Number.parseInt(cursor, 10);
   if (!Number.isFinite(parsed)) {
     throw new BridgeValidationError(`invalid message cursor: ${cursor}`);
   }
   return parsed;
-}
+};
 
-function compareMessageRows(
+const compareMessageRows = (
   a: IBridgeMessageRow,
   b: IBridgeMessageRow,
-): number {
+): number => {
   if (a.ts !== b.ts) return a.ts - b.ts;
   return a.id.localeCompare(b.id);
-}
+};
 
 type IMessagePage = {
   readonly rows: readonly IBridgeMessageRow[];
   readonly nextCursor?: string;
 };
 
-function selectPage({
+const selectPage = ({
   candidates,
   limit,
   hasEarlierOrLater,
@@ -105,7 +105,7 @@ function selectPage({
   readonly limit: number;
   readonly hasEarlierOrLater: boolean;
   readonly direction: "forward" | "backward";
-}): IMessagePage {
+}): IMessagePage => {
   if (direction === "forward") {
     const rows = candidates.slice(0, limit);
     const last = rows[rows.length - 1];
@@ -116,18 +116,18 @@ function selectPage({
   const first = rows[0];
   const more = candidates.length > rows.length || hasEarlierOrLater;
   return more && first ? { rows, nextCursor: String(first.ts) } : { rows };
-}
+};
 
-function isDirectChat({
+const isDirectChat = ({
   driver,
   chatId,
 }: {
   readonly driver: IBridgeDriver;
   readonly chatId: string;
-}): boolean {
+}): boolean => {
   if (driver === "wa") return !chatId.endsWith("@g.us");
   return !chatId.startsWith("-");
-}
+};
 
 export class ChatBridgeAdapter implements Adapter<IBridgeThreadId, unknown> {
   readonly name: string;
@@ -168,7 +168,7 @@ export class ChatBridgeAdapter implements Adapter<IBridgeThreadId, unknown> {
   }
 
   channelIdFromThreadId(threadId: string): string {
-    return channelIdFromBridgeThreadId(threadId);
+    return getChannelIdFromBridgeThreadId(threadId);
   }
 
   async ingest(events: readonly IBridgeEventRow[]): Promise<number> {
@@ -313,7 +313,7 @@ export class ChatBridgeAdapter implements Adapter<IBridgeThreadId, unknown> {
     const thread = this.decodeOwnThread(threadId);
     return {
       id: threadId,
-      channelId: channelIdFromBridgeThreadId(threadId),
+      channelId: getChannelIdFromBridgeThreadId(threadId),
       isDM: isDirectChat({ driver: thread.driver, chatId: thread.chatId }),
       metadata: {
         driver: thread.driver,
@@ -447,7 +447,7 @@ export class ChatBridgeAdapter implements Adapter<IBridgeThreadId, unknown> {
   }
 }
 
-function parseJsonBatch(body: string) {
+const parseJsonBatch = (body: string) => {
   let parsed: unknown;
   try {
     parsed = JSON.parse(body);
@@ -455,10 +455,10 @@ function parseJsonBatch(body: string) {
     return null;
   }
   return parseBridgeWebhookBatch(parsed);
-}
+};
 
-export function createBridgeChatAdapter(
+export const createBridgeChatAdapter = (
   options: IBridgeChatAdapterOptions,
-): ChatBridgeAdapter {
+): ChatBridgeAdapter => {
   return new ChatBridgeAdapter(options);
-}
+};

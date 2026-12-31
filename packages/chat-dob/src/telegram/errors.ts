@@ -23,12 +23,12 @@ export type ITgErrorInfo = {
   readonly seconds: number | null;
 };
 
-function readField(value: unknown, key: string): unknown {
+const readField = (value: unknown, key: string): unknown => {
   if (typeof value !== "object" || value === null) return undefined;
   return (value as Record<string, unknown>)[key];
-}
+};
 
-function readErrorText(error: unknown): string {
+const readErrorText = (error: unknown): string => {
   const explicit = readField(error, "text");
   if (typeof explicit === "string") return explicit;
   if (error instanceof Error) return error.message;
@@ -40,22 +40,22 @@ function readErrorText(error: unknown): string {
   } catch {
     return "unknown error";
   }
-}
+};
 
-function readSeconds(error: unknown, text: string): number | null {
+const readSeconds = (error: unknown, text: string): number | null => {
   const raw = readField(error, "seconds");
   if (typeof raw === "number" && Number.isFinite(raw)) return raw;
   const match = FLOOD_SECONDS.exec(text);
   if (!match) return null;
   const parsed = Number(match[1]);
   return Number.isFinite(parsed) ? parsed : null;
-}
+};
 
 /**
  * Classify an mtcute/RPC error without importing its private RpcError type.
  * Terminal session errors stop the bridge; FLOOD_WAIT pauses reconnects.
  */
-export function classifyTgError(error: unknown): ITgErrorInfo {
+export const classifyTgError = (error: unknown): ITgErrorInfo => {
   const raw = readErrorText(error);
   const text = raw.slice(0, 300);
   const upper = raw.toUpperCase();
@@ -66,4 +66,4 @@ export function classifyTgError(error: unknown): ITgErrorInfo {
     return { kind: "flood", text, seconds: readSeconds(error, raw) };
   }
   return { kind: "other", text, seconds: null };
-}
+};

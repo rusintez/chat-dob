@@ -15,7 +15,7 @@ import {
   bumpMeta,
   getMediaRecord,
   isOutbound,
-  latestMessages,
+  listLatestMessages,
   listErroredMedia,
   listPendingMedia,
   listRecentChats,
@@ -39,11 +39,11 @@ import {
   decideClose,
   describeError,
   parsePositiveInt,
-  statusCodeOf,
+  getStatusCode,
 } from "./connection-policy.ts";
-import { extractChatNames, toEventDrafts } from "./event-format.ts";
-import { extractMedia, mediaWorkflowId } from "./media.ts";
-import { toMessageRows } from "./message-format.ts";
+import { extractChatNames, mapEventDrafts } from "./event-format.ts";
+import { extractMedia, createMediaWorkflowId } from "./media.ts";
+import { mapMessageRows } from "./message-format.ts";
 import { isOwnTarget } from "./outbound-target.ts";
 import { getLastFrameAt } from "./shims/ws.ts";
 import { createSilentLogger } from "./silent-logger.ts";
@@ -78,10 +78,10 @@ type IMediaRetryContent = {
   mimetype: string | null;
 };
 
-function retryContentOf(
+const retryContentOf = (
   kind: string,
   content: IMediaRetryContent,
-): proto.IMessage | null {
+): proto.IMessage | null => {
   switch (kind) {
     case "image":
       return { imageMessage: content };
@@ -96,12 +96,14 @@ function retryContentOf(
     default:
       return null;
   }
-}
+};
 
-function buildMediaRetryMessage(record: IBridgeMediaStored): {
+const buildMediaRetryMessage = (
+  record: IBridgeMediaStored,
+): {
   readonly message: WAMessage;
   readonly content: IMediaRetryContent;
-} | null {
+} | null => {
   // Baileys updates content.directPath/url in place after the phone replies.
   const content: IMediaRetryContent = {
     mediaKey: Buffer.from(record.mediaKey, "base64"),
@@ -118,7 +120,7 @@ function buildMediaRetryMessage(record: IBridgeMediaStored): {
     ...(record.participant ? { participant: record.participant } : {}),
   };
   return { message: { key, message: messageContent }, content };
-}
+};
 
 export class WaBridge extends BridgeDO<IWaBridgeEnv> {
   protected override readonly driverName = "wa";
@@ -276,7 +278,7 @@ export class WaBridge extends BridgeDO<IWaBridgeEnv> {
 
   private async handleEvents(events: Partial<BaileysEventMap>): Promise<void> {
     if (events["creds.update"]) await this.auth.saveCreds();
-    const drafts = toEventDrafts({
+    const drafts = mapEventDrafts({
       events,
       now: Date.now(),
       isOutbound: ({ chat, id }) => isOutbound({ sql: this.sql, chat, id }),
@@ -332,7 +334,7 @@ export class WaBridge extends BridgeDO<IWaBridgeEnv> {
   ): Promise<IMediaRequest[]> {
     return Promise.all(
       jobs.map(async (job) => ({
-        id: await mediaWorkflowId({
+        id: await createMediaWorkflowId({
           chat: job.chat,
           messageId: job.messageId,
         }),
@@ -492,12 +494,12 @@ export class WaBridge extends BridgeDO<IWaBridgeEnv> {
       this.record(
         `history ${history.messages.length} messages, progress ${history.progress ?? "-"}`,
       );
-      rows.push(...toMessageRows(history.messages));
+      rows.push(...mapMessageRows(history.messages));
     }
     const upsert = events["messages.upsert"];
     if (upsert) {
       this.record(`upsert ${upsert.type} ${upsert.messages.length}`);
-      rows.push(...toMessageRows(upsert.messages));
+      rows.push(...mapMessageRows(upsert.messages));
     }
     return rows;
   }
@@ -521,7 +523,7 @@ export class WaBridge extends BridgeDO<IWaBridgeEnv> {
   }
 
   private async handleClose(error: unknown): Promise<void> {
-    const status = statusCodeOf(error);
+    const status = getStatusCode(error);
     this.qr = null;
     this.connectingSince = null;
     this.subscribedChats.clear();
@@ -635,7 +637,7 @@ export class WaBridge extends BridgeDO<IWaBridgeEnv> {
   private latestForRead(
     chat: string,
   ): { readonly id: string; readonly fromMe: boolean } | null {
-    const rows = latestMessages({ sql: this.sql, limit: 50, chat });
+    const rows = listLatestMessages({ sql: this.sql, limit: 50, chat });
     const row = rows.find((item) => !item.fromMe);
     return row ? { id: row.id, fromMe: false } : null;
   }
@@ -688,7 +690,7 @@ export class WaBridge extends BridgeDO<IWaBridgeEnv> {
       failed.map(
         async (row) =>
           row.workflowId ??
-          (await mediaWorkflowId({
+          (await createMediaWorkflowId({
             chat: row.chat,
             messageId: row.messageId,
           })),

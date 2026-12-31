@@ -5,23 +5,23 @@ import {
   decideWatchdog,
   describeError,
   parsePositiveInt,
-  retryDelayMs,
-  statusCodeOf,
+  getRetryDelayMs,
+  getStatusCode,
 } from "../src/whatsapp/connection-policy.ts";
 
-describe("statusCodeOf", () => {
+describe("getStatusCode", () => {
   it("reads a direct statusCode", () => {
-    expect(statusCodeOf({ statusCode: 428 })).toBe(428);
+    expect(getStatusCode({ statusCode: 428 })).toBe(428);
   });
 
   it("reads a Boom output statusCode", () => {
-    expect(statusCodeOf({ output: { statusCode: 515 } })).toBe(515);
+    expect(getStatusCode({ output: { statusCode: 515 } })).toBe(515);
   });
 
   it("returns undefined for non-objects and missing codes", () => {
-    expect(statusCodeOf(null)).toBeUndefined();
-    expect(statusCodeOf("boom")).toBeUndefined();
-    expect(statusCodeOf({ output: {} })).toBeUndefined();
+    expect(getStatusCode(null)).toBeUndefined();
+    expect(getStatusCode("boom")).toBeUndefined();
+    expect(getStatusCode({ output: {} })).toBeUndefined();
   });
 });
 
@@ -41,15 +41,15 @@ describe("decideClose", () => {
 
 describe("generic policy helpers", () => {
   it("backs off exponentially up to the cap", () => {
-    expect(retryDelayMs({ failures: 1, baseMs: 3_000, maxMs: 60_000 })).toBe(
+    expect(getRetryDelayMs({ failures: 1, baseMs: 3_000, maxMs: 60_000 })).toBe(
       3_000,
     );
-    expect(retryDelayMs({ failures: 3, baseMs: 3_000, maxMs: 60_000 })).toBe(
+    expect(getRetryDelayMs({ failures: 3, baseMs: 3_000, maxMs: 60_000 })).toBe(
       12_000,
     );
-    expect(retryDelayMs({ failures: 20, baseMs: 3_000, maxMs: 60_000 })).toBe(
-      60_000,
-    );
+    expect(
+      getRetryDelayMs({ failures: 20, baseMs: 3_000, maxMs: 60_000 }),
+    ).toBe(60_000);
   });
 
   it("reconnects a stale open socket", () => {

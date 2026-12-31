@@ -13,16 +13,16 @@ import {
   insertMedia,
   insertMessages,
   isOutbound,
-  latestEvents,
-  latestMessages,
+  listLatestEvents,
+  listLatestMessages,
   listChats,
   listEventsPage,
   listMedia,
   listPendingMedia,
   listWebhooks,
   markMediaDone,
-  mediaCounts,
-  metaNumber,
+  getMediaCounts,
+  getMetaNumber,
   recordOutbound,
   removeWebhook,
   setMeta,
@@ -30,27 +30,27 @@ import {
 } from "../src/core/store.ts";
 import { createFakeSql } from "./fake-sql.ts";
 
-function freshSql() {
+const createFreshSql = () => {
   const sql = createFakeSql();
   initBridgeSchema(sql);
   return sql;
-}
+};
 
 describe("store meta", () => {
   it("reads and writes meta values", () => {
-    const sql = freshSql();
+    const sql = createFreshSql();
     expect(getMeta({ sql, key: "x" })).toBeNull();
     setMeta({ sql, key: "x", value: "5" });
     expect(getMeta({ sql, key: "x" })).toBe("5");
-    expect(metaNumber({ sql, key: "x" })).toBe(5);
-    expect(metaNumber({ sql, key: "missing" })).toBe(0);
+    expect(getMetaNumber({ sql, key: "x" })).toBe(5);
+    expect(getMetaNumber({ sql, key: "missing" })).toBe(0);
     expect(bumpMeta({ sql, key: "x", by: 2 })).toBe(7);
   });
 });
 
 describe("messages", () => {
   it("inserts, dedupes, and lists newest first", () => {
-    const sql = freshSql();
+    const sql = createFreshSql();
     const rows = [
       {
         id: "a",
@@ -82,18 +82,18 @@ describe("messages", () => {
     ];
     expect(insertMessages({ sql, rows })).toBe(3);
     expect(insertMessages({ sql, rows })).toBe(0);
-    expect(latestMessages({ sql, limit: 10 }).map((r) => r.id)).toEqual([
+    expect(listLatestMessages({ sql, limit: 10 }).map((r) => r.id)).toEqual([
       "b",
       "c",
       "a",
     ]);
     expect(
-      latestMessages({ sql, limit: 10, chat: "c1" }).map((r) => r.id),
+      listLatestMessages({ sql, limit: 10, chat: "c1" }).map((r) => r.id),
     ).toEqual(["b", "a"]);
   });
 
   it("looks up a stored message by chat and id", () => {
-    const sql = freshSql();
+    const sql = createFreshSql();
     insertMessages({
       sql,
       rows: [
@@ -121,7 +121,7 @@ describe("messages", () => {
   });
 
   it("updates and deletes stored message rows", () => {
-    const sql = freshSql();
+    const sql = createFreshSql();
     const original = {
       id: "a",
       chat: "c1",
@@ -145,7 +145,7 @@ describe("messages", () => {
   });
 
   it("lists chats with previews", () => {
-    const sql = freshSql();
+    const sql = createFreshSql();
     insertMessages({
       sql,
       rows: [
@@ -177,7 +177,7 @@ describe("messages", () => {
 
 describe("event log", () => {
   it("stores payloads and pages by cursor, kind, and chat", () => {
-    const sql = freshSql();
+    const sql = createFreshSql();
     insertEvents({
       sql,
       events: [
@@ -225,13 +225,15 @@ describe("event log", () => {
     expect(page.events.map((e) => e.seq)).toEqual([2]);
     expect(page.cursor).toBe(2);
     expect(page.hasMore).toBe(true);
-    expect(latestEvents({ sql, limit: 2 }).map((e) => e.seq)).toEqual([3, 2]);
+    expect(listLatestEvents({ sql, limit: 2 }).map((e) => e.seq)).toEqual([
+      3, 2,
+    ]);
   });
 });
 
 describe("outbound", () => {
   it("records outbound message ids", () => {
-    const sql = freshSql();
+    const sql = createFreshSql();
     expect(isOutbound({ sql, chat: "c", id: "m" })).toBe(false);
     recordOutbound({ sql, chat: "c", id: "m" });
     expect(isOutbound({ sql, chat: "c", id: "m" })).toBe(true);
@@ -241,7 +243,7 @@ describe("outbound", () => {
 
 describe("media", () => {
   it("queues pending media and marks it done", () => {
-    const sql = freshSql();
+    const sql = createFreshSql();
     insertMedia({
       sql,
       items: [
@@ -265,7 +267,7 @@ describe("media", () => {
       listPendingMedia({ sql, limit: 10 }).map((m) => m.messageId),
     ).toEqual(["m1"]);
     markMediaDone({ sql, chat: "c", id: "m1", r2Key: "media/c/m1.jpg" });
-    expect(mediaCounts(sql).done).toBe(1);
+    expect(getMediaCounts(sql).done).toBe(1);
     expect(listMedia({ sql, limit: 10 })[0]?.r2Key).toBe("media/c/m1.jpg");
     expect(getMediaRow({ sql, chat: "c", id: "m1" })?.r2Key).toBe(
       "media/c/m1.jpg",
@@ -277,7 +279,7 @@ describe("media", () => {
 
 describe("webhooks", () => {
   it("creates, lists, and removes webhooks without leaking secrets", () => {
-    const sql = freshSql();
+    const sql = createFreshSql();
     const hook = createWebhook({
       sql,
       id: "h1",

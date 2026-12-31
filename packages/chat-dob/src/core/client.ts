@@ -79,7 +79,10 @@ export type ICreateBridgeClientOptions = {
 
 type IQueryValue = string | number | boolean | null | undefined;
 
-function withQuery(path: string, query: Record<string, IQueryValue>): string {
+const appendQuery = (
+  path: string,
+  query: Record<string, IQueryValue>,
+): string => {
   const parts: string[] = [];
   for (const [key, value] of Object.entries(query)) {
     if (value === undefined || value === null || value === "") continue;
@@ -88,15 +91,18 @@ function withQuery(path: string, query: Record<string, IQueryValue>): string {
     );
   }
   return parts.length === 0 ? path : `${path}?${parts.join("&")}`;
-}
+};
 
-async function ensureOk(response: Response, path: string): Promise<Response> {
+const ensureOk = async (
+  response: Response,
+  path: string,
+): Promise<Response> => {
   if (response.ok) return response;
   const body = await response.text().catch(() => "");
   throw new BridgeHttpError({ status: response.status, path, body });
-}
+};
 
-function createRequester({
+const createRequester = ({
   baseUrl,
   token,
   driver,
@@ -106,56 +112,59 @@ function createRequester({
   token: string | undefined;
   driver: IBridgeDriverChoice | undefined;
   fetchImpl: typeof fetch;
-}) {
+}) => {
   const root = baseUrl.replace(/\/+$/, "");
-  const headers = (json: boolean): Headers => {
+  const buildHeaders = (json: boolean): Headers => {
     const out = new Headers();
     if (json) out.set("content-type", "application/json");
     if (token) out.set("authorization", `Bearer ${token}`);
     if (driver) out.set(BRIDGE_DRIVER_HEADER, driver);
     return out;
   };
-  const json = async <T>(path: string, init?: RequestInit): Promise<T> => {
+  const requestJson = async <T>(
+    path: string,
+    init?: RequestInit,
+  ): Promise<T> => {
     const response = await ensureOk(
       await fetchImpl(`${root}${path}`, {
         ...init,
-        headers: headers(init?.body !== undefined),
+        headers: buildHeaders(init?.body !== undefined),
       }),
       path,
     );
     return (await response.json()) as T;
   };
-  const post = <T>(path: string, body: unknown): Promise<T> =>
-    json<T>(path, { method: "POST", body: JSON.stringify(body) });
-  const raw = async (path: string): Promise<Response> =>
+  const postJson = <T>(path: string, body: unknown): Promise<T> =>
+    requestJson<T>(path, { method: "POST", body: JSON.stringify(body) });
+  const getRaw = async (path: string): Promise<Response> =>
     ensureOk(
-      await fetchImpl(`${root}${path}`, { headers: headers(false) }),
+      await fetchImpl(`${root}${path}`, { headers: buildHeaders(false) }),
       path,
     );
-  return { json, post, raw };
-}
+  return { requestJson, postJson, getRaw };
+};
 
-export function createBridgeClient({
+export const createBridgeClient = ({
   baseUrl,
   token,
   driver,
   fetchImpl = fetch,
-}: ICreateBridgeClientOptions): IBridgeClient {
+}: ICreateBridgeClientOptions): IBridgeClient => {
   const req = createRequester({ baseUrl, token, driver, fetchImpl });
   return {
-    status: () => req.json<IBridgeStatus>("/status"),
-    start: () => req.post<IBridgeStatus>("/start", {}),
-    stop: () => req.post<IBridgeStatus>("/stop", {}),
-    logout: () => req.post<IBridgeStatus>("/logout", {}),
+    status: () => req.requestJson<IBridgeStatus>("/status"),
+    start: () => req.postJson<IBridgeStatus>("/start", {}),
+    stop: () => req.postJson<IBridgeStatus>("/stop", {}),
+    logout: () => req.postJson<IBridgeStatus>("/logout", {}),
     messages: (args = {}) =>
-      req.json<IBridgeMessageRow[]>(
-        withQuery("/messages", { limit: args.limit, chat: args.chat }),
+      req.requestJson<IBridgeMessageRow[]>(
+        appendQuery("/messages", { limit: args.limit, chat: args.chat }),
       ),
     chats: (limit) =>
-      req.json<IBridgeChatRow[]>(withQuery("/chats", { limit })),
+      req.requestJson<IBridgeChatRow[]>(appendQuery("/chats", { limit })),
     events: (args = {}) =>
-      req.json<IBridgeEventsPage>(
-        withQuery("/events", {
+      req.requestJson<IBridgeEventsPage>(
+        appendQuery("/events", {
           since: args.since,
           limit: args.limit,
           kinds: args.kinds?.join(","),
@@ -163,22 +172,22 @@ export function createBridgeClient({
         }),
       ),
     eventLog: (limit) =>
-      req.json<IBridgeEventRow[]>(withQuery("/event-log", { limit })),
-    send: (args) => req.post<IBridgeSendResult>("/send", args),
-    edit: (args) => req.post<IBridgeSendResult>("/edit", args),
-    deleteMessage: (args) => req.post<IBridgeOk>("/delete", args),
-    react: (args) => req.post<IBridgeOk>("/react", args),
-    markRead: (args) => req.post<IBridgeOk>("/read", args),
-    typing: (args) => req.post<IBridgeOk>("/typing", args),
+      req.requestJson<IBridgeEventRow[]>(appendQuery("/event-log", { limit })),
+    send: (args) => req.postJson<IBridgeSendResult>("/send", args),
+    edit: (args) => req.postJson<IBridgeSendResult>("/edit", args),
+    deleteMessage: (args) => req.postJson<IBridgeOk>("/delete", args),
+    react: (args) => req.postJson<IBridgeOk>("/react", args),
+    markRead: (args) => req.postJson<IBridgeOk>("/read", args),
+    typing: (args) => req.postJson<IBridgeOk>("/typing", args),
     media: (args = {}) =>
-      req.json<IBridgeMediaRow[]>(
-        withQuery("/media", { limit: args.limit, chat: args.chat }),
+      req.requestJson<IBridgeMediaRow[]>(
+        appendQuery("/media", { limit: args.limit, chat: args.chat }),
       ),
-    mediaStats: () => req.json<IBridgeMediaKindCount[]>("/media/stats"),
+    mediaStats: () => req.requestJson<IBridgeMediaKindCount[]>("/media/stats"),
     mediaFile: (args) =>
-      req.raw(withQuery("/media/file", { chat: args.chat, id: args.id })),
-    listWebhooks: () => req.json<IBridgeWebhookRow[]>("/webhooks"),
-    subscribe: (args) => req.post<IBridgeWebhookRow>("/webhooks", args),
-    unsubscribe: (id) => req.post<IBridgeOk>("/webhooks/delete", { id }),
+      req.getRaw(appendQuery("/media/file", { chat: args.chat, id: args.id })),
+    listWebhooks: () => req.requestJson<IBridgeWebhookRow[]>("/webhooks"),
+    subscribe: (args) => req.postJson<IBridgeWebhookRow>("/webhooks", args),
+    unsubscribe: (id) => req.postJson<IBridgeOk>("/webhooks/delete", { id }),
   };
-}
+};

@@ -12,7 +12,7 @@ import { createBridgeClient } from "@rusintez/chat-dob/client";
 import type { IBridgeEventRow, IBridgeWebhookBatch } from "@rusintez/chat-dob";
 import { Agent, getAgentByName, routeAgentRequest } from "agents";
 
-type Env = {
+type IEnv = {
   readonly BRIDGE_URL: string;
   readonly BRIDGE_TOKEN?: string;
   readonly WEBHOOK_SECRET?: string;
@@ -28,7 +28,11 @@ const SYSTEM_PROMPT =
   "is sent back to the chat that wrote to you. Use send_message only to " +
   "message another chat; list_chats and search_messages inspect the bridge.";
 
-function createBridgeModels({ apiKey }: { readonly apiKey: string }): Models {
+const createBridgeModels = ({
+  apiKey,
+}: {
+  readonly apiKey: string;
+}): Models => {
   const models = createModels({
     authContext: {
       env: async (name) => (name === "OPENAI_API_KEY" ? apiKey : undefined),
@@ -37,9 +41,9 @@ function createBridgeModels({ apiKey }: { readonly apiKey: string }): Models {
   });
   models.setProvider(openaiProvider());
   return models;
-}
+};
 
-export class PiDurableAgent extends Agent<Env> {
+export class PiDurableAgent extends Agent<IEnv> {
   private bridge!: IBridgeHarness;
 
   override async onStart(): Promise<void> {
@@ -79,7 +83,7 @@ export class PiDurableAgent extends Agent<Env> {
   }
 }
 
-function parseJsonBatch(body: string): IBridgeWebhookBatch | null {
+const parseJsonBatch = (body: string): IBridgeWebhookBatch | null => {
   let parsed: unknown;
   try {
     parsed = JSON.parse(body);
@@ -87,17 +91,17 @@ function parseJsonBatch(body: string): IBridgeWebhookBatch | null {
     return null;
   }
   return parseBridgeWebhookBatch(parsed);
-}
+};
 
-async function verifySignature({
+const verifySignature = async ({
   request,
   body,
   env,
 }: {
   readonly request: Request;
   readonly body: string;
-  readonly env: Env;
-}): Promise<boolean> {
+  readonly env: IEnv;
+}): Promise<boolean> => {
   const secret = env.WEBHOOK_SECRET;
   if (secret === undefined) return true;
   return verifyWebhook({
@@ -105,15 +109,15 @@ async function verifySignature({
     body,
     signature: request.headers.get("x-chat-dob-signature"),
   });
-}
+};
 
-async function handleWebhook({
+const handleWebhook = async ({
   request,
   env,
 }: {
   readonly request: Request;
-  readonly env: Env;
-}): Promise<Response> {
+  readonly env: IEnv;
+}): Promise<Response> => {
   const body = await request.text();
   if (!(await verifySignature({ request, body, env }))) {
     return new Response("invalid signature", { status: 401 });
@@ -123,10 +127,10 @@ async function handleWebhook({
   const agent = await getAgentByName(env.PiDurableAgent, AGENT_NAME);
   const result = await agent.handleBridgeEvents(batch.events);
   return Response.json({ ok: true, delivered: result.delivered });
-}
+};
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: IEnv): Promise<Response> {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/") {
       return Response.json({

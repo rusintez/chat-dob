@@ -7,7 +7,7 @@ import { Chat } from "chat";
 
 export { ChatSdkStateAgent } from "agents/chat-sdk";
 
-type Env = {
+type IEnv = {
   readonly BRIDGE_URL: string;
   readonly BRIDGE_TOKEN?: string;
   readonly WEBHOOK_SECRET?: string;
@@ -18,7 +18,7 @@ type Env = {
 const BRIDGE_ID = "default";
 const BOT_USERNAME = "chat-dob-bot";
 
-export class ChatIngressAgent extends Agent<Env> {
+export class ChatIngressAgent extends Agent<IEnv> {
   private chat!: Chat;
   private adapter!: ChatBridgeAdapter;
 
@@ -59,7 +59,7 @@ export class ChatIngressAgent extends Agent<Env> {
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: IEnv): Promise<Response> {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/") {
       return Response.json({ ok: true, service: "chat-dob-chat-sdk-bot" });

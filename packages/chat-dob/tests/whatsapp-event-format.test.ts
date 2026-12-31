@@ -4,20 +4,20 @@ import type { WAMessage, WAMessageContent } from "baileys";
 
 import {
   extractChatNames,
-  toEventDrafts,
+  mapEventDrafts,
 } from "../src/whatsapp/event-format.ts";
 
 const NOW = 1_700_000_000_000;
 
 type ILookup = (args: { chat: string; id: string }) => boolean;
 
-function makeMessage({
+const createMessage = ({
   content,
   key = {},
 }: {
   content: WAMessageContent | undefined;
   key?: Partial<WAMessage["key"]>;
-}): WAMessage {
+}): WAMessage => {
   return {
     key: {
       id: "m1",
@@ -28,21 +28,21 @@ function makeMessage({
     message: content ?? null,
     messageTimestamp: 1_700_000_000,
   };
-}
+};
 
-function draft(
-  events: Parameters<typeof toEventDrafts>[0]["events"],
+const createDraft = (
+  events: Parameters<typeof mapEventDrafts>[0]["events"],
   isOutbound?: ILookup,
-) {
-  return toEventDrafts({ events, now: NOW, isOutbound });
-}
+) => {
+  return mapEventDrafts({ events, now: NOW, isOutbound });
+};
 
-describe("toEventDrafts messages", () => {
+describe("mapEventDrafts messages", () => {
   it("logs live messages with chat, sender, body, and payload", () => {
-    const events = draft({
+    const events = createDraft({
       "messages.upsert": {
         type: "notify",
-        messages: [makeMessage({ content: { conversation: "hello" } })],
+        messages: [createMessage({ content: { conversation: "hello" } })],
       },
     });
     expect(events).toEqual([
@@ -67,16 +67,16 @@ describe("toEventDrafts messages", () => {
   });
 
   it("sets sentByBridge only for outbound ids", () => {
-    const events = draft(
+    const events = createDraft(
       {
         "messages.upsert": {
           type: "notify",
           messages: [
-            makeMessage({
+            createMessage({
               content: { conversation: "mine" },
               key: { id: "out1", fromMe: true },
             }),
-            makeMessage({
+            createMessage({
               content: { conversation: "user" },
               key: { id: "in1", fromMe: true },
             }),
@@ -100,7 +100,7 @@ describe("toEventDrafts messages", () => {
   });
 
   it("logs message updates, deletes, reactions, and media refs", () => {
-    const events = draft(
+    const events = createDraft(
       {
         "messages.update": [
           {
@@ -145,7 +145,7 @@ describe("toEventDrafts messages", () => {
   });
 
   it("omits the ref payload when clearing all messages", () => {
-    const events = draft({
+    const events = createDraft({
       "messages.delete": { all: true, jid: "123@s.whatsapp.net" },
     });
     expect(events).toEqual([
@@ -160,9 +160,9 @@ describe("toEventDrafts messages", () => {
   });
 });
 
-describe("toEventDrafts presence and receipts", () => {
+describe("mapEventDrafts presence and receipts", () => {
   it("logs typing and presence updates", () => {
-    const events = draft({
+    const events = createDraft({
       "presence.update": {
         id: "123@s.whatsapp.net",
         presences: {
@@ -186,7 +186,7 @@ describe("toEventDrafts presence and receipts", () => {
   });
 
   it("logs read receipts", () => {
-    const events = draft({
+    const events = createDraft({
       "message-receipt.update": [
         {
           key: { id: "m1", remoteJid: "123@s.whatsapp.net" },
@@ -206,9 +206,9 @@ describe("toEventDrafts presence and receipts", () => {
   });
 });
 
-describe("toEventDrafts groups and chats", () => {
+describe("mapEventDrafts groups and chats", () => {
   it("logs group joins, leaves, and join requests", () => {
-    const events = draft({
+    const events = createDraft({
       "group-participants.update": {
         id: "group@g.us",
         author: "admin@s.whatsapp.net",
@@ -237,7 +237,7 @@ describe("toEventDrafts groups and chats", () => {
   });
 
   it("logs chat and contact updates, settings, and calls", () => {
-    const events = draft({
+    const events = createDraft({
       "chats.update": [
         {
           id: "123@s.whatsapp.net",
@@ -297,16 +297,16 @@ describe("extractChatNames", () => {
   });
 });
 
-describe("toEventDrafts connection and history", () => {
+describe("mapEventDrafts connection and history", () => {
   it("logs connection changes, QR, and summarized history", () => {
-    const events = draft({
+    const events = createDraft({
       "connection.update": {
         qr: "qr-data",
       },
       "messaging-history.set": {
         chats: [],
         contacts: [],
-        messages: [makeMessage({ content: { conversation: "old" } })],
+        messages: [createMessage({ content: { conversation: "old" } })],
         progress: 50,
       },
     });

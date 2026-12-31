@@ -74,23 +74,23 @@ export type ITgSessionStorage = ITelegramStorageProvider & {
   readonly hasAuthKey: () => boolean;
 };
 
-export function initTgSessionSchema(sql: ISql): void {
+export const initTgSessionSchema = (sql: ISql): void => {
   for (const statement of SCHEMA) sql.exec<ISqlRow>(statement);
-}
+};
 
-function readFirst<T extends ISqlRow>(
+const readFirst = <T extends ISqlRow>(
   sql: ISql,
   query: string,
   ...bindings: IBinding[]
-): T | null {
+): T | null => {
   return sql.exec<T>(query, ...bindings).toArray()[0] ?? null;
-}
+};
 
-function run(sql: ISql, query: string, ...bindings: IBinding[]): void {
+const run = (sql: ISql, query: string, ...bindings: IBinding[]): void => {
   sql.exec<ISqlRow>(query, ...bindings).toArray();
-}
+};
 
-function createKv(sql: ISql): IKeyValueRepository {
+const createKv = (sql: ISql): IKeyValueRepository => {
   return {
     set: (key, value) => {
       run(
@@ -115,9 +115,9 @@ function createKv(sql: ISql): IKeyValueRepository {
       run(sql, "DELETE FROM tg_kv");
     },
   };
-}
+};
 
-function setAuthKey(sql: ISql, dc: number, key: Uint8Array | null): void {
+const setAuthKey = (sql: ISql, dc: number, key: Uint8Array | null): void => {
   if (!key) {
     run(sql, "DELETE FROM tg_auth_keys WHERE dc = ?", dc);
     return;
@@ -128,15 +128,15 @@ function setAuthKey(sql: ISql, dc: number, key: Uint8Array | null): void {
     dc,
     encodeBase64(key),
   );
-}
+};
 
-function setTempAuthKey(
+const setTempAuthKey = (
   sql: ISql,
   dc: number,
   idx: number,
   key: Uint8Array | null,
   expires: number,
-): void {
+): void => {
   if (!key) {
     run(sql, "DELETE FROM tg_temp_keys WHERE dc = ? AND idx = ?", dc, idx);
     return;
@@ -150,9 +150,9 @@ function setTempAuthKey(
     encodeBase64(key),
     expires,
   );
-}
+};
 
-function createAuthKeys(sql: ISql): IAuthKeysRepository {
+const createAuthKeys = (sql: ISql): IAuthKeysRepository => {
   return {
     set: (dc, key) => setAuthKey(sql, dc, key),
     get: (dc) => {
@@ -185,18 +185,20 @@ function createAuthKeys(sql: ISql): IAuthKeysRepository {
       run(sql, "DELETE FROM tg_temp_keys");
     },
   };
-}
+};
 
-function parseUsernames(value: string): string[] {
+const parseUsernames = (value: string): string[] => {
   return value.split(" ").filter((name) => name.length > 0);
-}
+};
 
-function formatUsernames(usernames: readonly string[]): string {
+const formatUsernames = (usernames: readonly string[]): string => {
   const names = usernames.map((name) => name.toLowerCase()).join(" ");
   return names.length > 0 ? ` ${names} ` : "";
-}
+};
 
-function toPeerInfo(row: ITgPeerRow | null): IPeersRepository.PeerInfo | null {
+const mapPeerInfo = (
+  row: ITgPeerRow | null,
+): IPeersRepository.PeerInfo | null => {
   if (!row) return null;
   const base = {
     id: Number(row.id),
@@ -208,9 +210,9 @@ function toPeerInfo(row: ITgPeerRow | null): IPeersRepository.PeerInfo | null {
   };
   if (row.phone === null) return base;
   return { ...base, phone: String(row.phone) };
-}
+};
 
-function createPeers(sql: ISql): IPeersRepository {
+const createPeers = (sql: ISql): IPeersRepository => {
   return {
     store: (peer) => {
       run(
@@ -233,7 +235,7 @@ function createPeers(sql: ISql): IPeersRepository {
         "SELECT * FROM tg_peers WHERE id = ?",
         id,
       );
-      return toPeerInfo(row);
+      return mapPeerInfo(row);
     },
     getByUsername: (username) => {
       const row = readFirst<ITgPeerRow>(
@@ -241,7 +243,7 @@ function createPeers(sql: ISql): IPeersRepository {
         "SELECT * FROM tg_peers WHERE is_min = 0 AND instr(usernames, ?) > 0",
         ` ${username.toLowerCase()} `,
       );
-      return toPeerInfo(row);
+      return mapPeerInfo(row);
     },
     getByPhone: (phone) => {
       const row = readFirst<ITgPeerRow>(
@@ -249,15 +251,15 @@ function createPeers(sql: ISql): IPeersRepository {
         "SELECT * FROM tg_peers WHERE is_min = 0 AND phone = ?",
         phone,
       );
-      return toPeerInfo(row);
+      return mapPeerInfo(row);
     },
     deleteAll: () => {
       run(sql, "DELETE FROM tg_peers");
     },
   };
-}
+};
 
-function createRefMessages(sql: ISql): IReferenceMessagesRepository {
+const createRefMessages = (sql: ISql): IReferenceMessagesRepository => {
   return {
     store: (peerId, chatId, msgId) => {
       run(
@@ -295,13 +297,13 @@ function createRefMessages(sql: ISql): IReferenceMessagesRepository {
       run(sql, "DELETE FROM tg_ref_messages");
     },
   };
-}
+};
 
-export function createTgSessionStorage({
+export const createTgSessionStorage = ({
   sql,
 }: {
   sql: ISql;
-}): ITgSessionStorage {
+}): ITgSessionStorage => {
   initTgSessionSchema(sql);
   const kv = createKv(sql);
   const authKeys = createAuthKeys(sql);
@@ -317,4 +319,4 @@ export function createTgSessionStorage({
       "SELECT 1 AS found FROM tg_auth_keys LIMIT 1",
     ) !== null;
   return { driver, kv, authKeys, peers, refMessages, wipe, hasAuthKey };
-}
+};

@@ -12,22 +12,22 @@ type IMessageSummary = { readonly kind: string; readonly body: string };
 
 type IDescribe = (content: proto.IMessage) => IMessageSummary | null;
 
-function captionOf(media: object): string | null {
+const getCaption = (media: object): string | null => {
   if (!("caption" in media)) return null;
   const caption = media.caption;
   return typeof caption === "string" && caption.length > 0 ? caption : null;
-}
+};
 
-function describeMedia(
+const describeMedia = (
   kind: string,
   media: object | null | undefined,
-): IMessageSummary | null {
+): IMessageSummary | null => {
   if (!media) return null;
-  const caption = captionOf(media);
+  const caption = getCaption(media);
   return { kind, body: `[${kind}]${caption ? ` ${caption}` : ""}` };
-}
+};
 
-function describeAudio(content: proto.IMessage): IMessageSummary | null {
+const describeAudio = (content: proto.IMessage): IMessageSummary | null => {
   const audio = content.audioMessage;
   if (!audio) return null;
   const seconds = Number(audio.seconds ?? 0);
@@ -36,15 +36,15 @@ function describeAudio(content: proto.IMessage): IMessageSummary | null {
     kind: "audio",
     body: `[${label}${seconds > 0 ? ` ${seconds}s` : ""}]`,
   };
-}
+};
 
-function describeDocument(content: proto.IMessage): IMessageSummary | null {
+const describeDocument = (content: proto.IMessage): IMessageSummary | null => {
   const document = content.documentMessage;
   if (!document) return null;
   const name = document.fileName ?? "file";
   const caption = document.caption ? ` ${document.caption}` : "";
   return { kind: "document", body: `[document: ${name}]${caption}` };
-}
+};
 
 const DESCRIBE: Record<string, IDescribe | undefined> = {
   conversation: (content) => ({
@@ -68,19 +68,19 @@ const DESCRIBE: Record<string, IDescribe | undefined> = {
   }),
 };
 
-export function describeMessage(message: WAMessage): IMessageSummary | null {
+export const describeMessage = (message: WAMessage): IMessageSummary | null => {
   const content = normalizeMessageContent(message.message);
   if (!content) return null;
   const type = getContentType(content);
   if (!type) return null;
   return DESCRIBE[type]?.(content) ?? null;
-}
+};
 
-function normalizeJid(value: string | null | undefined): string | null {
+const normalizeJid = (value: string | null | undefined): string | null => {
   return value ? jidNormalizedUser(value) : null;
-}
+};
 
-function resolveSender({
+const resolveSender = ({
   message,
   chat,
   fromMe,
@@ -88,13 +88,13 @@ function resolveSender({
   message: WAMessage;
   chat: string;
   fromMe: boolean;
-}): string | null {
+}): string | null => {
   if (fromMe) return "me";
   if (!chat.endsWith("@g.us")) return chat;
   return normalizeJid(message.key.participant ?? message.participant);
-}
+};
 
-export function toMessageRow(message: WAMessage): IBridgeMessageRow | null {
+export const mapMessageRow = (message: WAMessage): IBridgeMessageRow | null => {
   const id = message.key.id;
   const chat = normalizeJid(message.key.remoteJid);
   if (!id || !chat) return null;
@@ -110,15 +110,15 @@ export function toMessageRow(message: WAMessage): IBridgeMessageRow | null {
     kind: summary.kind,
     body: summary.body,
   };
-}
+};
 
-export function toMessageRows(
+export const mapMessageRows = (
   messages: readonly WAMessage[],
-): IBridgeMessageRow[] {
+): IBridgeMessageRow[] => {
   const rows: IBridgeMessageRow[] = [];
   for (const message of messages) {
-    const row = toMessageRow(message);
+    const row = mapMessageRow(message);
     if (row) rows.push(row);
   }
   return rows;
-}
+};

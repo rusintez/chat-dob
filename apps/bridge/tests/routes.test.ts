@@ -14,7 +14,7 @@ import {
 const app = createApp();
 const JSON_HEADERS = { "content-type": "application/json" };
 
-function postJson({
+const postJson = ({
   path,
   body,
   env,
@@ -24,7 +24,7 @@ function postJson({
   readonly body: unknown;
   readonly env: IEnv;
   readonly headers?: Record<string, string>;
-}) {
+}) => {
   return app.request(
     path,
     {
@@ -34,13 +34,13 @@ function postJson({
     },
     env,
   );
-}
+};
 
-function namedError(name: string, message: string): Error {
+const createNamedError = (name: string, message: string): Error => {
   const error = new Error(message);
   error.name = name;
   return error;
-}
+};
 
 describe("bridge identity", () => {
   it("defaults the bridge id to default", () => {
@@ -267,7 +267,7 @@ describe("rpc error mapping", () => {
     const byName = createFakeStub({
       send: () =>
         Promise.reject(
-          namedError(
+          createNamedError(
             "BridgeUnsupportedError",
             "bridge driver does not support send",
           ),

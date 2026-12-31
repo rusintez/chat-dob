@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 
 import { BridgeValidationError } from "../src/chat-sdk/errors.ts";
 import {
-  channelIdFromBridgeThreadId,
+  getChannelIdFromBridgeThreadId,
   decodeBridgeThreadId,
   encodeBridgeThreadId,
   type IBridgeThreadId,
@@ -19,7 +19,7 @@ describe("bridge thread ids", () => {
     expect(encoded.startsWith("wa:default:")).toBe(true);
     expect(encoded).not.toContain("@");
     expect(decodeBridgeThreadId(encoded)).toEqual(thread);
-    expect(channelIdFromBridgeThreadId(encoded)).toBe(encoded);
+    expect(getChannelIdFromBridgeThreadId(encoded)).toBe(encoded);
   });
 
   it("roundtrips Telegram thread ids with topics", () => {
@@ -32,7 +32,7 @@ describe("bridge thread ids", () => {
     const encoded = encodeBridgeThreadId(thread);
     expect(encoded).toBe("tg:default:-100123:42");
     expect(decodeBridgeThreadId(encoded)).toEqual(thread);
-    expect(channelIdFromBridgeThreadId(encoded)).toBe("tg:default:-100123");
+    expect(getChannelIdFromBridgeThreadId(encoded)).toBe("tg:default:-100123");
   });
 
   it("rejects malformed ids", () => {

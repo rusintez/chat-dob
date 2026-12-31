@@ -59,13 +59,13 @@ const PAGE_STYLE = `
 
 const AUTH_SCRIPT = `
 var TOKEN_KEY = 'chat-dob-bridge-token';
-var $ = function (id) { return document.getElementById(id); };
-var getToken = function () { return localStorage.getItem(TOKEN_KEY) || ''; };
-var restoreToken = function () {
+const $ = (id) => { return document.getElementById(id); };
+const getToken = () => { return localStorage.getItem(TOKEN_KEY) || ''; };
+const restoreToken = () => {
   var input = $('token');
   if (input) input.value = getToken();
 };
-var saveToken = function () {
+const saveToken = () => {
   var input = $('token');
   var value = input ? input.value.trim() : '';
   localStorage.setItem(TOKEN_KEY, value);
@@ -73,7 +73,7 @@ var saveToken = function () {
   if (note) note.textContent = value ? 'token saved' : 'token cleared';
   refresh();
 };
-var authHeaders = function (extra) {
+const authHeaders = (extra) => {
   var headers = {};
   if (extra) {
     for (var key in extra) headers[key] = extra[key];
@@ -82,16 +82,16 @@ var authHeaders = function (extra) {
   if (token) headers['authorization'] = 'Bearer ' + token;
   return headers;
 };
-var driverParam = (function () {
+var driverParam = (() => {
   var raw = new URLSearchParams(location.search).get('driver');
   if (raw === 'tg' || raw === 'wa') return 'driver=' + raw;
   return '';
 })();
-var withDriver = function (path) {
+const withDriver = (path) => {
   if (!driverParam || path.indexOf('driver=') !== -1) return path;
   return path + (path.indexOf('?') === -1 ? '?' : '&') + driverParam;
 };
-var apiFetch = function (path, init) {
+const apiFetch = (path, init) => {
   var options = {};
   if (init) {
     for (var key in init) options[key] = init[key];
@@ -108,27 +108,27 @@ if (driverParam) {
     }
   }
 }
-var readJson = function (response) {
+const readJson = (response) => {
   if (response.ok) return response.json();
   return response.json().then(
-    function (body) {
+    (body) => {
       throw new Error(body && body.error ? body.error : 'HTTP ' + response.status);
     },
-    function () { throw new Error('HTTP ' + response.status); }
+    () => { throw new Error('HTTP ' + response.status); }
   );
 };
-var esc = function (v) {
-  return String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, function (c) {
+const esc = (v) => {
+  return String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => {
     return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
   });
 };
-var timeOf = function (ms) {
+const timeOf = (ms) => {
   return ms ? new Date(ms).toLocaleTimeString() : '-';
 };
-var errorText = function (error) {
+const errorText = (error) => {
   return error && error.message ? error.message : String(error);
 };
-var statusPills = function (s) {
+const statusPills = (s) => {
   var pills = [
     ['driver: ' + s.driver, ''],
     ['healthy: ' + s.healthy, s.healthy ? 'ok' : 'warn'],
@@ -151,7 +151,7 @@ var statusPills = function (s) {
 `;
 
 const STATUS_SCRIPT = `
-var refresh = async function () {
+const refresh = async () => {
   try {
     var status = await readJson(await apiFetch('/status'));
     $('status').innerHTML = statusPills(status);
@@ -161,7 +161,7 @@ var refresh = async function () {
     $('updated').textContent = 'error: ' + errorText(error);
   }
 };
-var control = async function (path) {
+const control = async (path) => {
   try {
     await readJson(await apiFetch(path, {
       method: 'POST',
@@ -174,8 +174,8 @@ var control = async function (path) {
   refresh();
 };
 $('saveToken').addEventListener('click', saveToken);
-$('startBtn').addEventListener('click', function () { control('/start'); });
-$('stopBtn').addEventListener('click', function () { control('/stop'); });
+$('startBtn').addEventListener('click', () => { control('/start'); });
+$('stopBtn').addEventListener('click', () => { control('/stop'); });
 restoreToken();
 refresh();
 setInterval(refresh, 3000);
@@ -218,11 +218,11 @@ var paused = false;
 var latestEvents = [];
 var latestMessages = [];
 var selectedChat = '';
-var chatOptionLabel = function (c) {
+const chatOptionLabel = (c) => {
   var label = c.name ? c.name + ' — ' + c.id : c.id;
   return label + ' (' + c.messages + ')';
 };
-var renderChats = function (list) {
+const renderChats = (list) => {
   var sel = $('chat');
   var current = selectedChat || sel.value || '';
   var html = '<option value="">All chats</option>';
@@ -238,7 +238,7 @@ var renderChats = function (list) {
   sel.innerHTML = html;
   sel.value = current;
 };
-var renderMessages = function (msgs) {
+const renderMessages = (msgs) => {
   var q = $('filter').value.trim().toLowerCase();
   var list = msgs.slice().reverse();
   var html = '';
@@ -255,7 +255,7 @@ var renderMessages = function (msgs) {
   $('messages').innerHTML = html || '<span class="meta">no messages</span>';
   $('messagesTitle').textContent = selectedChat ? selectedChat : 'all chats';
 };
-var renderEvents = function (events) {
+const renderEvents = (events) => {
   var q = $('filter').value.trim().toLowerCase();
   var html = '';
   for (var i = 0; i < events.length; i++) {
@@ -273,21 +273,21 @@ var renderEvents = function (events) {
   }
   $('rows').innerHTML = html;
 };
-var eventsUrl = function () {
+const eventsUrl = () => {
   var url = '/events?limit=500';
   var kinds = $('kinds').value.trim();
   if (kinds) url += '&kinds=' + encodeURIComponent(kinds);
   if (selectedChat) url += '&chat=' + encodeURIComponent(selectedChat);
   return url;
 };
-var loadChats = async function () {
+const loadChats = async () => {
   try {
     renderChats(await readJson(await apiFetch('/chats?limit=100')));
   } catch (error) {
     $('updated').textContent = 'chats error: ' + errorText(error);
   }
 };
-var refresh = async function () {
+const refresh = async () => {
   if (paused) return;
   try {
     var msgUrl = '/messages?limit=100' +
@@ -308,7 +308,7 @@ var refresh = async function () {
     $('updated').textContent = 'error: ' + errorText(error);
   }
 };
-var sendMessage = async function () {
+const sendMessage = async () => {
   var text = $('sendText').value;
   if (!selectedChat) {
     $('sendResult').textContent = 'select a chat first';
@@ -335,22 +335,22 @@ var sendMessage = async function () {
     $('sendBtn').disabled = false;
   }
 };
-$('chat').addEventListener('change', function (e) {
+$('chat').addEventListener('change', (e) => {
   selectedChat = e.target.value;
   refresh();
 });
 $('kinds').addEventListener('change', refresh);
-$('pause').addEventListener('change', function (e) {
+$('pause').addEventListener('change', (e) => {
   paused = e.target.checked;
   if (!paused) refresh();
 });
-$('filter').addEventListener('input', function () {
+$('filter').addEventListener('input', () => {
   renderEvents(latestEvents);
   renderMessages(latestMessages);
 });
 $('saveToken').addEventListener('click', saveToken);
 $('sendBtn').addEventListener('click', sendMessage);
-$('sendText').addEventListener('keydown', function (e) {
+$('sendText').addEventListener('keydown', (e) => {
   if (e.key === 'Enter') sendMessage();
 });
 restoreToken();
@@ -421,12 +421,12 @@ const LOG_TEMPLATE = `<!doctype html>
 const QR_SCRIPT = `
 var currentUrl = null;
 var lastStatus = null;
-var clearQr = function () {
+const clearQr = () => {
   if (currentUrl) URL.revokeObjectURL(currentUrl);
   currentUrl = null;
   $('qr').removeAttribute('src');
 };
-var showStatus = function (status) {
+const showStatus = (status) => {
   lastStatus = status;
   $('info').textContent = 'driver: ' + status.driver +
     ' | phase: ' + status.phase + ' | paired: ' + status.paired +
@@ -436,7 +436,7 @@ var showStatus = function (status) {
   else if (!status.qr) $('hint').textContent = 'Waiting for a QR code. Press Start if stopped.';
   else $('hint').textContent = 'Scan with WhatsApp > Linked devices.';
 };
-var showTgLogin = function (login) {
+const showTgLogin = (login) => {
   var row = $('tgPasswordRow');
   if (row) row.style.display = login.phase === 'password' ? 'flex' : 'none';
   if (login.phase === 'qr' || login.phase === 'scanned') {
@@ -454,7 +454,7 @@ var showTgLogin = function (login) {
     $('qr').src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(login.qrSvg);
   } else clearQr();
 };
-var loadQr = async function () {
+const loadQr = async () => {
   var response = await apiFetch('/qr.svg');
   if (!response.ok) return;
   var blob = await response.blob();
@@ -462,7 +462,7 @@ var loadQr = async function () {
   currentUrl = URL.createObjectURL(blob);
   $('qr').src = currentUrl;
 };
-var refresh = async function () {
+const refresh = async () => {
   try {
     var status = await readJson(await apiFetch('/status'));
     showStatus(status);
@@ -476,7 +476,7 @@ var refresh = async function () {
     $('updated').textContent = 'error: ' + errorText(error);
   }
 };
-var startBridge = async function () {
+const startBridge = async () => {
   try {
     if (lastStatus && lastStatus.driver === 'tg') {
       await readJson(await apiFetch('/telegram/login/qr', {
@@ -496,7 +496,7 @@ var startBridge = async function () {
   }
   refresh();
 };
-var submitTgPassword = async function () {
+const submitTgPassword = async () => {
   var input = $('tgPassword');
   var password = input ? input.value : '';
   if (!password) return;
@@ -556,7 +556,7 @@ const QR_TEMPLATE = `<!doctype html>
 </body>
 </html>`;
 
-function fillTemplate({
+const fillTemplate = ({
   template,
   style,
   script,
@@ -564,32 +564,32 @@ function fillTemplate({
   readonly template: string;
   readonly style: string;
   readonly script: string;
-}): string {
+}): string => {
   return template
     .replace("__STYLE__", () => style)
     .replace("__SCRIPT__", () => script);
-}
+};
 
-export function renderStatusPage(): string {
+export const renderStatusPage = (): string => {
   return fillTemplate({
     template: STATUS_TEMPLATE,
     style: PAGE_STYLE,
     script: AUTH_SCRIPT + STATUS_SCRIPT,
   });
-}
+};
 
-export function renderLogPage(): string {
+export const renderLogPage = (): string => {
   return fillTemplate({
     template: LOG_TEMPLATE,
     style: PAGE_STYLE,
     script: AUTH_SCRIPT + LOG_SCRIPT,
   });
-}
+};
 
-export function renderQrPage(): string {
+export const renderQrPage = (): string => {
   return fillTemplate({
     template: QR_TEMPLATE,
     style: PAGE_STYLE,
     script: AUTH_SCRIPT + QR_SCRIPT,
   });
-}
+};

@@ -39,10 +39,33 @@ import { insertEvents, type IBridgeEventDraft } from "./store.ts";
 ## Naming and shapes
 
 - **`type` over `interface`** unless declaration merging or interface `extends`
-  is required.
-- **`I` prefix on type aliases:** `IBridgeEventRow`, `IWhatsAppDriverConfig`.
-- **Functions start with a verb:** `createOk`, `isPaired`, `insertEvents`,
-  `listEventsPage`, `parseWebhook`.
+  is required. Every type alias uses an `I` prefix: `IBridgeEventRow`,
+  `IWhatsAppDriverConfig`, `IEnv`.
+- **Function names start with a verb** from a small standard set: `get`, `set`,
+  `create`, `update`, `delete`, `remove`, `add`, `insert`, `find`, `list`,
+  `read`, `write`, `parse`, `format`, `build`, `map`, `render`, `send`, `fetch`,
+  `resolve`, `validate`, `ensure`, `is`/`has`/`can` for predicates. Avoid nouns
+  and `Of`/`For`/`to` shapes: `getStatusCode`, not `statusCodeOf`;
+  `getDriverStub`, not `stubFor`; `mapMessageRow`, not `toMessageRow`;
+  `encodeHex`, not `toHex`.
+- **Prefer `const` arrow functions** over `function` declarations for named
+  functions, including route handlers and helpers:
+
+```ts
+// correct
+const createClient = ({ baseUrl }: IOptions): IBridgeClient => {
+  return buildClient(baseUrl);
+};
+
+// wrong
+function createClient({ baseUrl }: IOptions): IBridgeClient {
+  return buildClient(baseUrl);
+}
+```
+
+- Arrow `const`s are not hoisted: define a helper before any module-level code
+  that calls it (calls inside another function body are fine). Inline callbacks
+  and object-literal methods stay as they are.
 - **Assertions**: prefer `node:assert/strict` for internal invariants. Keep a
   typed `throw` when the error type is part of the contract
   (`BridgeUnsupportedError`).

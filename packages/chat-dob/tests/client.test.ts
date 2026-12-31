@@ -2,9 +2,9 @@ import { describe, expect, it } from "bun:test";
 
 import { BridgeHttpError, createBridgeClient } from "../src/core/client.ts";
 
-function fakeFetch(
+const createFakeFetch = (
   handler: (url: string, init?: RequestInit) => Response | Promise<Response>,
-) {
+) => {
   const calls: { url: string; init?: RequestInit | undefined }[] = [];
   const impl = (async (url: string | URL | Request, init?: RequestInit) => {
     const href =
@@ -17,18 +17,20 @@ function fakeFetch(
     return handler(href, init);
   }) as typeof fetch;
   return { impl, calls };
-}
+};
 
-function json(body: unknown, status = 200): Response {
+const createJsonResponse = (body: unknown, status = 200): Response => {
   return new Response(JSON.stringify(body), {
     status,
     headers: { "content-type": "application/json" },
   });
-}
+};
 
 describe("createBridgeClient", () => {
   it("builds typed URLs, sends auth, and parses JSON", async () => {
-    const { impl, calls } = fakeFetch(() => json({ remaining: 3 }));
+    const { impl, calls } = createFakeFetch(() =>
+      createJsonResponse({ remaining: 3 }),
+    );
     const client = createBridgeClient({
       baseUrl: "https://bridge.example/",
       token: "tok",
@@ -50,7 +52,9 @@ describe("createBridgeClient", () => {
   });
 
   it("posts JSON payloads", async () => {
-    const { impl, calls } = fakeFetch(() => json({ id: "m1" }));
+    const { impl, calls } = createFakeFetch(() =>
+      createJsonResponse({ id: "m1" }),
+    );
     const client = createBridgeClient({
       baseUrl: "https://b",
       fetchImpl: impl,
@@ -67,7 +71,9 @@ describe("createBridgeClient", () => {
   });
 
   it("throws BridgeHttpError with the response body", async () => {
-    const { impl } = fakeFetch(() => json({ error: "not connected" }, 503));
+    const { impl } = createFakeFetch(() =>
+      createJsonResponse({ error: "not connected" }, 503),
+    );
     const client = createBridgeClient({
       baseUrl: "https://b",
       fetchImpl: impl,
@@ -83,7 +89,7 @@ describe("createBridgeClient", () => {
   });
 
   it("sends the driver selector header only when configured", async () => {
-    const { impl, calls } = fakeFetch(() => json({}));
+    const { impl, calls } = createFakeFetch(() => createJsonResponse({}));
     const tg = createBridgeClient({
       baseUrl: "https://b",
       driver: "tg",
@@ -101,7 +107,9 @@ describe("createBridgeClient", () => {
   });
 
   it("returns the raw response for media files", async () => {
-    const { impl } = fakeFetch(() => new Response("bytes", { status: 200 }));
+    const { impl } = createFakeFetch(
+      () => new Response("bytes", { status: 200 }),
+    );
     const client = createBridgeClient({
       baseUrl: "https://b",
       fetchImpl: impl,

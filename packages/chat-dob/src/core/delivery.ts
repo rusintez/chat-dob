@@ -26,11 +26,14 @@ type IDeliverOutcome = {
   readonly delivered: number;
 };
 
-function failure(status: number | null, error: string): IDeliveryResult {
+const createFailure = (
+  status: number | null,
+  error: string,
+): IDeliveryResult => {
   return { ok: false, status, error };
-}
+};
 
-export async function deliverWebhookBatch({
+export const deliverWebhookBatch = async ({
   url,
   secret,
   batch,
@@ -40,7 +43,7 @@ export async function deliverWebhookBatch({
   secret: string;
   batch: IBridgeWebhookBatch;
   fetchImpl?: IFetchLike | undefined;
-}): Promise<IDeliveryResult> {
+}): Promise<IDeliveryResult> => {
   const body = JSON.stringify(batch);
   const signature = await signWebhook({ secret, body });
   try {
@@ -55,22 +58,22 @@ export async function deliverWebhookBatch({
       signal: AbortSignal.timeout(WEBHOOK_TIMEOUT_MS),
     });
     if (!response.ok) {
-      return failure(response.status, `HTTP ${response.status}`);
+      return createFailure(response.status, `HTTP ${response.status}`);
     }
     return { ok: true, status: response.status, error: null };
   } catch (error) {
-    return failure(null, describeError(error));
+    return createFailure(null, describeError(error));
   }
-}
+};
 
-export function webhookRetryDelayMs(attempts: number): number {
+export const getWebhookRetryDelayMs = (attempts: number): number => {
   const exponent = Math.max(0, Math.min(attempts, 10));
   return Math.min(MAX_BACKOFF_MS, 1_000 * 2 ** exponent);
-}
+};
 
-function isDue(hook: IBridgeWebhookRow, now: number): boolean {
+const isDue = (hook: IBridgeWebhookRow, now: number): boolean => {
   return hook.nextAttemptAt === null || hook.nextAttemptAt <= now;
-}
+};
 
 type IDeliveryConfig = {
   readonly sql: ISql;
@@ -80,7 +83,7 @@ type IDeliveryConfig = {
   readonly now: number;
 };
 
-function markDelivered({
+const markDelivered = ({
   sql,
   id,
   cursor,
@@ -90,7 +93,7 @@ function markDelivered({
   id: string;
   cursor: number;
   now: number;
-}): void {
+}): void => {
   updateWebhookDelivery({
     sql,
     id,
@@ -102,9 +105,9 @@ function markDelivered({
       lastError: null,
     },
   });
-}
+};
 
-function markFailed({
+const markFailed = ({
   sql,
   hook,
   now,
@@ -114,7 +117,7 @@ function markFailed({
   hook: IBridgeWebhookRow;
   now: number;
   error: string | null;
-}): void {
+}): void => {
   const attempts = hook.attempts + 1;
   updateWebhookDelivery({
     sql,
@@ -122,20 +125,20 @@ function markFailed({
     delivery: {
       cursor: hook.cursor,
       attempts,
-      nextAttemptAt: now + webhookRetryDelayMs(attempts),
+      nextAttemptAt: now + getWebhookRetryDelayMs(attempts),
       lastAttemptAt: now,
       lastError: error,
     },
   });
-}
+};
 
-async function deliverToWebhook({
+const deliverToWebhook = async ({
   config,
   hook,
 }: {
   config: IDeliveryConfig;
   hook: IBridgeWebhookRow;
-}): Promise<IDeliverOutcome> {
+}): Promise<IDeliverOutcome> => {
   const { sql, bridgeId, driver, fetchImpl, now } = config;
   const kinds = hook.kinds.length > 0 ? hook.kinds : undefined;
   const events = listEventsPage({
@@ -159,9 +162,9 @@ async function deliverToWebhook({
   }
   markDelivered({ sql, id: hook.id, cursor: events.cursor, now });
   return { delivered: events.events.length };
-}
+};
 
-export async function flushWebhooks({
+export const flushWebhooks = async ({
   sql,
   bridgeId,
   driver,
@@ -173,11 +176,11 @@ export async function flushWebhooks({
   driver: string;
   fetchImpl?: IFetchLike | undefined;
   now?: number | undefined;
-}): Promise<number> {
+}): Promise<number> => {
   const config: IDeliveryConfig = { sql, bridgeId, driver, fetchImpl, now };
   const due = listWebhooks({ sql }).filter((hook) => isDue(hook, now));
   const outcomes = await Promise.all(
     due.map((hook) => deliverToWebhook({ config, hook })),
   );
   return outcomes.reduce((sum, outcome) => sum + outcome.delivered, 0);
-}
+};

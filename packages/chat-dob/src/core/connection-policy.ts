@@ -2,7 +2,7 @@ import type { IBridgePhase } from "./types.ts";
 
 export type IWatchdogAction = "none" | "reconnect";
 
-export function decideWatchdog({
+export const decideWatchdog = ({
   phase,
   now,
   lastActivityAt,
@@ -16,7 +16,7 @@ export function decideWatchdog({
   connectingSince: number | null;
   staleOpenMs: number;
   connectTimeoutMs: number;
-}): IWatchdogAction {
+}): IWatchdogAction => {
   if (phase === "open") {
     if (lastActivityAt <= 0) return "none";
     return now - lastActivityAt > staleOpenMs ? "reconnect" : "none";
@@ -25,9 +25,9 @@ export function decideWatchdog({
     return now - connectingSince > connectTimeoutMs ? "reconnect" : "none";
   }
   return "none";
-}
+};
 
-export function retryDelayMs({
+export const getRetryDelayMs = ({
   failures,
   baseMs,
   maxMs,
@@ -35,12 +35,12 @@ export function retryDelayMs({
   failures: number;
   baseMs: number;
   maxMs: number;
-}): number {
+}): number => {
   const attempt = Math.max(1, Math.min(failures, 10));
   return Math.min(maxMs, baseMs * 2 ** (attempt - 1));
-}
+};
 
-export function describeError(error: unknown): string {
+export const describeError = (error: unknown): string => {
   if (error instanceof Error) return error.message;
   if (typeof error === "string") return error;
   try {
@@ -48,18 +48,18 @@ export function describeError(error: unknown): string {
   } catch {
     return "unknown error";
   }
-}
+};
 
-export function parsePositiveInt(
+export const parsePositiveInt = (
   value: string | undefined,
   fallback: number,
-): number {
+): number => {
   if (!value) return fallback;
   const parsed = Number(value);
   return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
-}
+};
 
-export function statusCodeOf(error: unknown): number | undefined {
+export const getStatusCode = (error: unknown): number | undefined => {
   if (typeof error !== "object" || error === null) return undefined;
   const record = error as Record<string, unknown>;
   const direct = record["statusCode"];
@@ -68,4 +68,4 @@ export function statusCodeOf(error: unknown): number | undefined {
   if (typeof output !== "object" || output === null) return undefined;
   const code = (output as Record<string, unknown>)["statusCode"];
   return typeof code === "number" ? code : undefined;
-}
+};

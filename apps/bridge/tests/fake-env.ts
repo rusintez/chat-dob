@@ -72,15 +72,15 @@ const BASE_STATUS: IBridgeStatus = {
   events: [],
 };
 
-export function createStatus(
+export const createStatus = (
   overrides: Partial<IBridgeStatus> = {},
-): IBridgeStatus {
+): IBridgeStatus => {
   return Object.assign({}, BASE_STATUS, overrides);
-}
+};
 
-export function createMediaRow(
+export const createMediaRow = (
   overrides: Partial<IBridgeMediaRow> = {},
-): IBridgeMediaRow {
+): IBridgeMediaRow => {
   return Object.assign(
     {
       chat: "chat-1",
@@ -98,11 +98,11 @@ export function createMediaRow(
     },
     overrides,
   );
-}
+};
 
-export function createWebhookRow(
+export const createWebhookRow = (
   overrides: Partial<IBridgeWebhookRow> = {},
-): IBridgeWebhookRow {
+): IBridgeWebhookRow => {
   return Object.assign(
     {
       id: "wh-1",
@@ -117,11 +117,11 @@ export function createWebhookRow(
     },
     overrides,
   );
-}
+};
 
-export function createFakeStub(
+export const createFakeStub = (
   overrides: Partial<IWaBridgeStub> = {},
-): IFakeStub {
+): IFakeStub => {
   const calls: IStubCall[] = [];
   const record = <T>(method: string, args: unknown, result: T): Promise<T> => {
     calls.push({ method, args });
@@ -171,7 +171,7 @@ export function createFakeStub(
   };
   const stub = Object.assign({}, base, overrides);
   return { stub, calls };
-}
+};
 
 const LOGIN_STATUS: ITgLoginStatus = {
   phase: "qr",
@@ -187,9 +187,9 @@ const LOGIN_STATUS: ITgLoginStatus = {
   attempt: 0,
 };
 
-export function createFakeTgStub(
+export const createFakeTgStub = (
   overrides: Partial<ITgBridgeStub> = {},
-): IFakeTgStub {
+): IFakeTgStub => {
   const base = createFakeStub();
   const calls = base.calls;
   const record = <T>(method: string, args: unknown, result: T): Promise<T> => {
@@ -232,14 +232,14 @@ export function createFakeTgStub(
     ...overrides,
   };
   return { stub: tg, calls };
-}
+};
 
-export function createFakeBucket(
+export const createFakeBucket = (
   objects: Record<
     string,
     { readonly bytes: string; readonly contentType?: string }
   >,
-): IMediaBucket {
+): IMediaBucket => {
   return {
     get: async (key: string) => {
       const found = objects[key];
@@ -255,9 +255,9 @@ export function createFakeBucket(
       return object;
     },
   };
-}
+};
 
-export function createFakeEnv(options: IFakeEnvOptions = {}): IEnv {
+export const createFakeEnv = (options: IFakeEnvOptions = {}): IEnv => {
   const stub = options.stub ?? createFakeStub().stub;
   const workflow = {} as unknown as Workflow<IBridgeMediaJob>;
   const tgNamespace =
@@ -280,4 +280,4 @@ export function createFakeEnv(options: IFakeEnvOptions = {}): IEnv {
     ...(options.bridgeId === undefined ? {} : { BRIDGE_ID: options.bridgeId }),
   };
   return env;
-}
+};

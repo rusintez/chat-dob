@@ -88,7 +88,7 @@ export type IBridgeHarness = {
   close(): Promise<void>;
 };
 
-async function readSettledAnswer({
+const readSettledAnswer = async ({
   root,
   settled,
   context,
@@ -98,16 +98,16 @@ async function readSettledAnswer({
     ReturnType<Awaited<ReturnType<Conversation["submit"]>>["wait"]>
   >;
   readonly context: IBridgeHarnessContext;
-}): Promise<string> {
+}): Promise<string> => {
   if (settled.status !== "done" || settled.type !== "input") return "";
   const entry = await root.commit(
     (tx) => tx.entry(AssistantEntry, settled.answer),
     context,
   );
   return extractAssistantText(entry?.model);
-}
+};
 
-async function deliverBridgeEvents({
+const deliverBridgeEvents = async ({
   events,
   root,
   client,
@@ -117,7 +117,7 @@ async function deliverBridgeEvents({
   readonly root: Conversation;
   readonly client: IBridgeClient;
   readonly context: IBridgeHarnessContext;
-}): Promise<number> {
+}): Promise<number> => {
   let delivered = 0;
   await events.reduce<Promise<void>>(async (previous, event) => {
     await previous;
@@ -136,11 +136,11 @@ async function deliverBridgeEvents({
     delivered += 1;
   }, Promise.resolve());
   return delivered;
-}
+};
 
-export async function createBridgeHarness(
+export const createBridgeHarness = async (
   options: IBridgeHarnessOptions,
-): Promise<IBridgeHarness> {
+): Promise<IBridgeHarness> => {
   const context = options.context ?? BRIDGE_BACKGROUND_CONTEXT;
   const registry = options.registry ?? createRegistry();
   if (options.includeTools !== false) {
@@ -182,4 +182,4 @@ export async function createBridgeHarness(
     poll,
     close: () => harness.close(context),
   };
-}
+};

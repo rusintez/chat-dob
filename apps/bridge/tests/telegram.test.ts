@@ -10,7 +10,7 @@ import {
 
 const app = createApp();
 
-async function postJson({
+const postJson = async ({
   env,
   path,
   body,
@@ -18,7 +18,7 @@ async function postJson({
   env: ReturnType<typeof createFakeEnv>;
   path: string;
   body: unknown;
-}): Promise<Response> {
+}): Promise<Response> => {
   return app.request(
     path,
     {
@@ -28,7 +28,7 @@ async function postJson({
     },
     env,
   );
-}
+};
 
 describe("telegram driver selection", () => {
   it("routes generic calls to the TG_SYNC stub when BRIDGE_DRIVER=tg", async () => {

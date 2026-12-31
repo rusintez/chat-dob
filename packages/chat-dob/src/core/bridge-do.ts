@@ -4,7 +4,7 @@ import {
   decideWatchdog,
   describeError,
   parsePositiveInt,
-  retryDelayMs,
+  getRetryDelayMs,
 } from "./connection-policy.ts";
 import { flushWebhooks } from "./delivery.ts";
 import { BridgeUnsupportedError } from "./errors.ts";
@@ -20,18 +20,18 @@ import {
   insertEvents,
   insertMedia,
   insertMessages,
-  latestEvents,
-  latestMessages,
+  listLatestEvents,
+  listLatestMessages,
   listChats,
   listEventsPage,
   listMedia,
   listWebhooks,
   markMediaDone,
   markMediaError,
-  mediaCounts,
-  mediaKindStats,
-  metaNumber,
-  metaNumberOrNull,
+  getMediaCounts,
+  getMediaKindStats,
+  getMetaNumber,
+  getMetaNumberOrNull,
   removeWebhook,
   setMeta,
   setMetaIfChanged,
@@ -110,7 +110,7 @@ export abstract class BridgeDO<
     this.running = getMeta({ sql: this.sql, key: "running" }) === "1";
     this.phase = this.running ? "reconnecting" : "stopped";
     this.lastError = getMeta({ sql: this.sql, key: "last_error" }) || null;
-    this.alarmCount = metaNumber({ sql: this.sql, key: "alarms" });
+    this.alarmCount = getMetaNumber({ sql: this.sql, key: "alarms" });
     bumpMeta({ sql: this.sql, key: "boots" });
     if (this.running) this.healAlarm(ctx);
   }
@@ -162,7 +162,7 @@ export abstract class BridgeDO<
   }
 
   protected retryDelay(): number {
-    return retryDelayMs({
+    return getRetryDelayMs({
       failures: Math.max(1, this.failures),
       baseMs: this.reconnectBaseMs(),
       maxMs: MAX_RECONNECT_MS,
@@ -415,18 +415,18 @@ export abstract class BridgeDO<
       paired: this.isDriverPaired(),
       qr: this.qr,
       alarmAt,
-      boots: metaNumber({ sql: this.sql, key: "boots" }),
-      opens: metaNumber({ sql: this.sql, key: "opens" }),
-      disconnects: metaNumber({ sql: this.sql, key: "disconnects" }),
-      lastCloseCode: metaNumberOrNull({
+      boots: getMetaNumber({ sql: this.sql, key: "boots" }),
+      opens: getMetaNumber({ sql: this.sql, key: "opens" }),
+      disconnects: getMetaNumber({ sql: this.sql, key: "disconnects" }),
+      lastCloseCode: getMetaNumberOrNull({
         sql: this.sql,
         key: "last_close_code",
       }),
-      sockets: metaNumber({ sql: this.sql, key: "sockets" }),
+      sockets: getMetaNumber({ sql: this.sql, key: "sockets" }),
       alarms: this.alarmCount,
-      messages: metaNumber({ sql: this.sql, key: "messages_total" }),
-      lastOpenAt: metaNumberOrNull({ sql: this.sql, key: "last_open_at" }),
-      lastMessageAt: metaNumberOrNull({
+      messages: getMetaNumber({ sql: this.sql, key: "messages_total" }),
+      lastOpenAt: getMetaNumberOrNull({ sql: this.sql, key: "last_open_at" }),
+      lastMessageAt: getMetaNumberOrNull({
         sql: this.sql,
         key: "last_message_at",
       }),
@@ -434,7 +434,7 @@ export abstract class BridgeDO<
       connectedAt: this.connectedAt,
       historyProgress: this.historyProgress,
       lastError: this.lastError,
-      media: mediaCounts(this.sql),
+      media: getMediaCounts(this.sql),
       capabilities: this.driverCapabilities(),
       events: [...this.logLines],
     };
@@ -447,7 +447,7 @@ export abstract class BridgeDO<
     limit: number;
     chat?: string | null | undefined;
   }): Promise<IBridgeMessageRow[]> {
-    return latestMessages({ sql: this.sql, limit, chat });
+    return listLatestMessages({ sql: this.sql, limit, chat });
   }
 
   async chats(limit: number): Promise<IBridgeChatRow[]> {
@@ -470,7 +470,7 @@ export abstract class BridgeDO<
   }
 
   async eventLog(limit: number): Promise<IBridgeEventRow[]> {
-    return latestEvents({ sql: this.sql, limit });
+    return listLatestEvents({ sql: this.sql, limit });
   }
 
   async media({
@@ -484,7 +484,7 @@ export abstract class BridgeDO<
   }
 
   async mediaStats(): Promise<IBridgeMediaKindCount[]> {
-    return mediaKindStats(this.sql);
+    return getMediaKindStats(this.sql);
   }
 
   async getMedia({
@@ -650,7 +650,7 @@ export abstract class BridgeDO<
   }
 }
 
-function isBatchEmpty({
+const isBatchEmpty = ({
   events,
   rows,
   chats,
@@ -660,11 +660,11 @@ function isBatchEmpty({
   rows: readonly IBridgeMessageRow[];
   chats: readonly { id: string; name: string | null }[];
   media: readonly IBridgeMediaDraft[];
-}): boolean {
+}): boolean => {
   return events.length + rows.length + chats.length + media.length === 0;
-}
+};
 
-function validateSubscribeInput(input: IBridgeSubscribeInput): void {
+const validateSubscribeInput = (input: IBridgeSubscribeInput): void => {
   let url: URL;
   try {
     url = new URL(input.url);
@@ -675,4 +675,4 @@ function validateSubscribeInput(input: IBridgeSubscribeInput): void {
     throw new Error("webhook URL must use http or https");
   }
   if (!input.secret) throw new Error("webhook secret is required");
-}
+};

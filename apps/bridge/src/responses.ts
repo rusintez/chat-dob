@@ -11,22 +11,22 @@ export type IErrorResponse = {
 const UNAVAILABLE_PATTERN =
   /not open|not connected|disconnected|connection closed|socket/i;
 
-export function isUnsupportedError(error: unknown): boolean {
+export const isUnsupportedError = (error: unknown): boolean => {
   if (error instanceof BridgeUnsupportedError) return true;
   if (!(error instanceof Error)) return false;
   if (error.name === "BridgeUnsupportedError") return true;
   return error.message.startsWith("bridge driver does not support");
-}
+};
 
-export function isConnectionError(error: unknown): boolean {
+export const isConnectionError = (error: unknown): boolean => {
   if (!(error instanceof Error)) return false;
   return (
     UNAVAILABLE_PATTERN.test(error.name) ||
     UNAVAILABLE_PATTERN.test(error.message)
   );
-}
+};
 
-export function classifyRpcError(error: unknown): IErrorResponse {
+export const classifyRpcError = (error: unknown): IErrorResponse => {
   if (isUnsupportedError(error)) {
     return { status: 501, body: { error: "unsupported" } };
   }
@@ -34,4 +34,4 @@ export function classifyRpcError(error: unknown): IErrorResponse {
     return { status: 503, body: { error: "bridge unavailable" } };
   }
   return { status: 500, body: { error: "internal error" } };
-}
+};

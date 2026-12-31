@@ -20,19 +20,19 @@ export type IWaAuthState = {
   readonly isPaired: () => boolean;
 };
 
-function resetCreds(creds: AuthenticationCreds): void {
+const resetCreds = (creds: AuthenticationCreds): void => {
   for (const key of Object.keys(creds)) Reflect.deleteProperty(creds, key);
   Object.assign(creds, initAuthCreds());
-}
+};
 
-function readValue<T>({ sql, key }: { sql: ISql; key: string }): T | null {
+const readValue = <T>({ sql, key }: { sql: ISql; key: string }): T | null => {
   const row = sql
     .exec<{ v: string }>("SELECT v FROM auth WHERE k = ?", key)
     .toArray()[0];
   return row ? (JSON.parse(row.v, BufferJSON.reviver) as T) : null;
-}
+};
 
-function writeValue({
+const writeValue = ({
   sql,
   key,
   value,
@@ -40,7 +40,7 @@ function writeValue({
   sql: ISql;
   key: string;
   value: unknown;
-}): void {
+}): void => {
   const encoded = JSON.stringify(value, BufferJSON.replacer);
   if (encoded === undefined) return;
   sql.exec<ISqlRow>(
@@ -48,13 +48,13 @@ function writeValue({
     key,
     encoded,
   );
-}
+};
 
-function removeValue({ sql, key }: { sql: ISql; key: string }): void {
+const removeValue = ({ sql, key }: { sql: ISql; key: string }): void => {
   sql.exec<ISqlRow>("DELETE FROM auth WHERE k = ?", key);
-}
+};
 
-function readSignalKey<T extends keyof SignalDataTypeMap>({
+const readSignalKey = <T extends keyof SignalDataTypeMap>({
   sql,
   type,
   id,
@@ -62,7 +62,7 @@ function readSignalKey<T extends keyof SignalDataTypeMap>({
   sql: ISql;
   type: T;
   id: string;
-}): SignalDataTypeMap[T] | null {
+}): SignalDataTypeMap[T] | null => {
   const value = readValue<unknown>({ sql, key: `${type}-${id}` });
   if (value === null || value === undefined) return null;
   let parsed: unknown = value;
@@ -72,9 +72,9 @@ function readSignalKey<T extends keyof SignalDataTypeMap>({
     );
   }
   return parsed as SignalDataTypeMap[T];
-}
+};
 
-function createKeyStore(sql: ISql): AuthenticationState["keys"] {
+const createKeyStore = (sql: ISql): AuthenticationState["keys"] => {
   return {
     get: async <T extends keyof SignalDataTypeMap>(
       type: T,
@@ -100,9 +100,9 @@ function createKeyStore(sql: ISql): AuthenticationState["keys"] {
       }
     },
   };
-}
+};
 
-export function createSqliteAuthState(sql: ISql): IWaAuthState {
+export const createSqliteAuthState = (sql: ISql): IWaAuthState => {
   sql.exec<ISqlRow>(AUTH_TABLE);
   const creds =
     readValue<AuthenticationCreds>({ sql, key: "creds" }) ?? initAuthCreds();
@@ -117,4 +117,4 @@ export function createSqliteAuthState(sql: ISql): IWaAuthState {
   const isPaired = (): boolean =>
     Boolean(creds.me?.id && (creds.account || !creds.pairingCode));
   return { state, saveCreds, clear, isPaired };
-}
+};

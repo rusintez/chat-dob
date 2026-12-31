@@ -3,7 +3,7 @@ import { describe, expect, it } from "bun:test";
 import {
   buildContentDisposition,
   buildMediaHeaders,
-  fileNameFor,
+  getFileNameFor,
   sanitizeFileName,
 } from "../src/media.ts";
 import { createMediaRow } from "./fake-env.ts";
@@ -18,12 +18,14 @@ describe("sanitizeFileName", () => {
   });
 });
 
-describe("fileNameFor", () => {
+describe("getFileNameFor", () => {
   it("prefers the stored file name and falls back to the message id", () => {
-    expect(fileNameFor({ fileName: "photo.png", messageId: "msg-1" })).toBe(
+    expect(getFileNameFor({ fileName: "photo.png", messageId: "msg-1" })).toBe(
       "photo.png",
     );
-    expect(fileNameFor({ fileName: null, messageId: "msg-1" })).toBe("msg-1");
+    expect(getFileNameFor({ fileName: null, messageId: "msg-1" })).toBe(
+      "msg-1",
+    );
   });
 });
 

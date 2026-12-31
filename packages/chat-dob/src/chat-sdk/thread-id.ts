@@ -11,23 +11,23 @@ export type IBridgeThreadId = {
 
 const BRIDGE_ID_PATTERN = /^[A-Za-z0-9._-]+$/;
 
-function validateBridgeId(bridgeId: string): void {
+const validateBridgeId = (bridgeId: string): void => {
   if (!BRIDGE_ID_PATTERN.test(bridgeId)) {
     throw new BridgeValidationError(
       `invalid bridge id: ${JSON.stringify(bridgeId)}`,
     );
   }
-}
+};
 
-function validateSegment(value: string, label: string): void {
+const validateSegment = (value: string, label: string): void => {
   if (value.length === 0 || value.includes(":")) {
     throw new BridgeValidationError(
       `invalid ${label}: ${JSON.stringify(value)}`,
     );
   }
-}
+};
 
-function encodeBase64Url(value: string): string {
+const encodeBase64Url = (value: string): string => {
   const bytes = new TextEncoder().encode(value);
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
@@ -35,9 +35,9 @@ function encodeBase64Url(value: string): string {
     .replace(/\+/g, "-")
     .replace(/\//g, "_")
     .replace(/=+$/, "");
-}
+};
 
-function decodeBase64Url(value: string): string {
+const decodeBase64Url = (value: string): string => {
   if (value.length === 0) {
     throw new BridgeValidationError("invalid thread id: empty chat segment");
   }
@@ -53,9 +53,9 @@ function decodeBase64Url(value: string): string {
   }
   const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
   return new TextDecoder().decode(bytes);
-}
+};
 
-export function encodeBridgeThreadId(thread: IBridgeThreadId): string {
+export const encodeBridgeThreadId = (thread: IBridgeThreadId): string => {
   validateBridgeId(thread.bridgeId);
   if (thread.driver === "wa") {
     if (thread.topicId !== undefined) {
@@ -72,15 +72,15 @@ export function encodeBridgeThreadId(thread: IBridgeThreadId): string {
   }
   validateSegment(thread.topicId, "topic id");
   return `tg:${thread.bridgeId}:${thread.chatId}:${thread.topicId}`;
-}
+};
 
-function decodeWhatsAppThread({
+const decodeWhatsAppThread = ({
   bridgeId,
   parts,
 }: {
   readonly bridgeId: string;
   readonly parts: readonly string[];
-}): IBridgeThreadId {
+}): IBridgeThreadId => {
   if (parts.length !== 3) {
     throw new BridgeValidationError("invalid wa thread id: expected 3 parts");
   }
@@ -89,15 +89,15 @@ function decodeWhatsAppThread({
     throw new BridgeValidationError("invalid wa thread id: empty chat id");
   }
   return { driver: "wa", bridgeId, chatId };
-}
+};
 
-function decodeTelegramThread({
+const decodeTelegramThread = ({
   bridgeId,
   parts,
 }: {
   readonly bridgeId: string;
   readonly parts: readonly string[];
-}): IBridgeThreadId {
+}): IBridgeThreadId => {
   if (parts.length > 4) {
     throw new BridgeValidationError("invalid tg thread id: too many parts");
   }
@@ -107,9 +107,9 @@ function decodeTelegramThread({
   const topicId = parts[3] ?? "";
   validateSegment(topicId, "topic id");
   return { driver: "tg", bridgeId, chatId, topicId };
-}
+};
 
-export function decodeBridgeThreadId(threadId: string): IBridgeThreadId {
+export const decodeBridgeThreadId = (threadId: string): IBridgeThreadId => {
   const parts = threadId.split(":");
   const driver = parts[0];
   if (driver !== "wa" && driver !== "tg") {
@@ -123,9 +123,9 @@ export function decodeBridgeThreadId(threadId: string): IBridgeThreadId {
   return driver === "wa"
     ? decodeWhatsAppThread({ bridgeId, parts })
     : decodeTelegramThread({ bridgeId, parts });
-}
+};
 
-export function channelIdFromBridgeThreadId(threadId: string): string {
+export const getChannelIdFromBridgeThreadId = (threadId: string): string => {
   const thread = decodeBridgeThreadId(threadId);
   if (thread.driver === "wa") return encodeBridgeThreadId(thread);
   return encodeBridgeThreadId({
@@ -133,4 +133,4 @@ export function channelIdFromBridgeThreadId(threadId: string): string {
     bridgeId: thread.bridgeId,
     chatId: thread.chatId,
   });
-}
+};

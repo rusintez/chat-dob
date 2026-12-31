@@ -10,7 +10,7 @@ export type ITgGramjsSession = {
   readonly authKey: Uint8Array;
 };
 
-function decodeBase64(value: string): Uint8Array {
+const decodeBase64 = (value: string): Uint8Array => {
   const clean = value.replace(/\s+/g, "");
   if (clean.length === 0 || clean.length % 4 !== 0) {
     throw new Error("invalid Telegram session string: bad base64");
@@ -20,23 +20,27 @@ function decodeBase64(value: string): Uint8Array {
   } catch {
     throw new Error("invalid Telegram session string: bad base64");
   }
-}
+};
 
-function readIpv4Address(raw: Uint8Array): {
+const readIpv4Address = (
+  raw: Uint8Array,
+): {
   readonly ipAddress: string;
   readonly offset: number;
-} {
+} => {
   if (raw.length < 7) {
     throw new Error("invalid Telegram session string: truncated");
   }
   const ipAddress = `${raw[1] ?? 0}.${raw[2] ?? 0}.${raw[3] ?? 0}.${raw[4] ?? 0}`;
   return { ipAddress, offset: 5 };
-}
+};
 
-function readPrefixedAddress(raw: Uint8Array): {
+const readPrefixedAddress = (
+  raw: Uint8Array,
+): {
   readonly ipAddress: string;
   readonly offset: number;
-} {
+} => {
   const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
   const length = view.getInt16(1, false);
   if (length <= 0 || length > 100 || 3 + length + 2 > raw.length) {
@@ -44,62 +48,62 @@ function readPrefixedAddress(raw: Uint8Array): {
   }
   const ipAddress = new TextDecoder().decode(raw.subarray(3, 3 + length));
   return { ipAddress, offset: 3 + length };
-}
+};
 
-function readAddress({
+const readAddress = ({
   raw,
   encodedLength,
 }: {
   raw: Uint8Array;
   encodedLength: number;
-}): { readonly ipAddress: string; readonly offset: number } {
+}): { readonly ipAddress: string; readonly offset: number } => {
   return encodedLength === 352
     ? readIpv4Address(raw)
     : readPrefixedAddress(raw);
-}
+};
 
-function readDcId(raw: Uint8Array): number {
+const readDcId = (raw: Uint8Array): number => {
   const dcId = raw[0] ?? 0;
   if (dcId < TELEGRAM_DC_MIN || dcId > TELEGRAM_DC_MAX) {
     throw new Error(`invalid Telegram session string: DC ${dcId}`);
   }
   return dcId;
-}
+};
 
-function readPort({
+const readPort = ({
   raw,
   offset,
 }: {
   raw: Uint8Array;
   offset: number;
-}): number {
+}): number => {
   const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
   const port = view.getUint16(offset, false);
   if (port < 1 || port > 65_535) {
     throw new Error("invalid Telegram session string: bad port");
   }
   return port;
-}
+};
 
-function readAuthKey({
+const readAuthKey = ({
   raw,
   offset,
 }: {
   raw: Uint8Array;
   offset: number;
-}): Uint8Array {
+}): Uint8Array => {
   const authKey = raw.slice(offset);
   if (authKey.length !== AUTH_KEY_BYTES) {
     throw new Error("invalid Telegram session string: bad auth key length");
   }
   return authKey;
-}
+};
 
 /**
  * Parse a GramJS/Telethon string session (`1` + base64 of
  * dcId, server address, port and the 256-byte auth key).
  */
-export function parseGramjsSessionString(session: string): ITgGramjsSession {
+export const parseGramjsSessionString = (session: string): ITgGramjsSession => {
   const trimmed = session.trim();
   if (!trimmed.startsWith("1")) {
     throw new Error(
@@ -119,4 +123,4 @@ export function parseGramjsSessionString(session: string): ITgGramjsSession {
   const port = readPort({ raw, offset });
   const authKey = readAuthKey({ raw, offset: offset + 2 });
   return { dcId, ipAddress, port, authKey };
-}
+};

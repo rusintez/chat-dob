@@ -7,8 +7,8 @@ import { Hono, type Context, type MiddlewareHandler } from "hono";
 
 import { createAuthMiddleware } from "./auth.ts";
 import {
-  driverChoiceOfRoute,
-  driverOf,
+  getDriverChoiceOfRoute,
+  getDefaultDriver,
   getStub,
   getTgStub,
   parseDriverChoice,
@@ -55,68 +55,68 @@ type IBridgeHonoEnv = {
 
 type IContext = Context<IBridgeHonoEnv>;
 
-function resolveDriver(c: IContext): IBridgeDriverChoice | null {
+const resolveDriver = (c: IContext): IBridgeDriverChoice | null => {
   const raw = c.req.header(BRIDGE_DRIVER_HEADER) ?? c.req.query("driver");
-  if (raw === undefined || raw.trim() === "") return driverOf(c.env);
+  if (raw === undefined || raw.trim() === "") return getDefaultDriver(c.env);
   return parseDriverChoice(raw);
-}
+};
 
 type IPathDriver =
   | { readonly kind: "none" }
   | { readonly kind: "choice"; readonly choice: IBridgeDriverChoice }
   | { readonly kind: "unknown" };
 
-function parsePathDriver(path: string): IPathDriver {
+const parsePathDriver = (path: string): IPathDriver => {
   if (!path.startsWith("/api/")) return { kind: "none" };
   const name = path.slice("/api/".length).split("/")[0] ?? "";
-  const choice = driverChoiceOfRoute(name);
+  const choice = getDriverChoiceOfRoute(name);
   return choice === null ? { kind: "unknown" } : { kind: "choice", choice };
-}
+};
 
-function stubFor(c: IContext): IBridgeRpc {
+const getDriverStub = (c: IContext): IBridgeRpc => {
   return getStub(c.env, c.get("driver"));
-}
+};
 
-async function respondWithRpc<T extends object>(
+const respondWithRpc = async <T extends object>(
   c: IContext,
   run: () => Promise<T>,
-): Promise<Response> {
+): Promise<Response> => {
   try {
     return c.json(await run());
   } catch (error) {
     const failure = classifyRpcError(error);
     return c.json(failure.body, failure.status);
   }
-}
+};
 
-function readMessageLimit(c: IContext): number {
+const readMessageLimit = (c: IContext): number => {
   return parseQueryLimit({
     raw: c.req.query("limit"),
     fallback: DEFAULT_MESSAGE_LIMIT,
     max: MAX_MESSAGE_LIMIT,
   });
-}
+};
 
-function readEventLimit(c: IContext): number {
+const readEventLimit = (c: IContext): number => {
   return parseQueryLimit({
     raw: c.req.query("limit"),
     fallback: DEFAULT_EVENT_LIMIT,
     max: MAX_EVENT_LIMIT,
   });
-}
+};
 
-function messagesRoute(c: IContext): Promise<Response> {
+const listMessagesRoute = (c: IContext): Promise<Response> => {
   const limit = readMessageLimit(c);
   const chat = parseChatQuery(c.req.query("chat"));
-  return respondWithRpc(c, () => stubFor(c).messages({ limit, chat }));
-}
+  return respondWithRpc(c, () => getDriverStub(c).messages({ limit, chat }));
+};
 
-function chatsRoute(c: IContext): Promise<Response> {
-  return respondWithRpc(c, () => stubFor(c).chats(readMessageLimit(c)));
-}
+const listChatsRoute = (c: IContext): Promise<Response> => {
+  return respondWithRpc(c, () => getDriverStub(c).chats(readMessageLimit(c)));
+};
 
-function eventsRoute(c: IContext): Promise<Response> {
-  const stub = stubFor(c);
+const listEventsRoute = (c: IContext): Promise<Response> => {
+  const stub = getDriverStub(c);
   return respondWithRpc(c, () =>
     stub.events({
       since: parseSinceQuery(c.req.query("since")),
@@ -125,77 +125,83 @@ function eventsRoute(c: IContext): Promise<Response> {
       chat: parseChatQuery(c.req.query("chat")),
     }),
   );
-}
+};
 
-function eventLogRoute(c: IContext): Promise<Response> {
-  return respondWithRpc(c, () => stubFor(c).eventLog(readEventLimit(c)));
-}
+const listEventLogRoute = (c: IContext): Promise<Response> => {
+  return respondWithRpc(c, () => getDriverStub(c).eventLog(readEventLimit(c)));
+};
 
-function mediaRoute(c: IContext): Promise<Response> {
+const listMediaRoute = (c: IContext): Promise<Response> => {
   const limit = readMessageLimit(c);
   const chat = parseChatQuery(c.req.query("chat"));
-  return respondWithRpc(c, () => stubFor(c).media({ limit, chat }));
-}
+  return respondWithRpc(c, () => getDriverStub(c).media({ limit, chat }));
+};
 
-async function jsonBodyRoute<T>(
+const handleJsonBodyRoute = async <T>(
   c: IContext,
   parse: (body: unknown) => T | null,
   run: (stub: IBridgeRpc, input: T) => Promise<object>,
-): Promise<Response> {
+): Promise<Response> => {
   const parsed = parseJsonText(await c.req.text());
   if (!parsed.ok) return c.json({ error: "invalid json" }, 400);
   const input = parse(parsed.value);
   if (input === null) return c.json({ error: "invalid input" }, 400);
-  return respondWithRpc(c, () => run(stubFor(c), input));
-}
+  return respondWithRpc(c, () => run(getDriverStub(c), input));
+};
 
-function sendRoute(c: IContext): Promise<Response> {
-  return jsonBodyRoute(c, parseSendInput, (stub, input) => stub.send(input));
-}
+const sendMessageRoute = (c: IContext): Promise<Response> => {
+  return handleJsonBodyRoute(c, parseSendInput, (stub, input) =>
+    stub.send(input),
+  );
+};
 
-function editRoute(c: IContext): Promise<Response> {
-  return jsonBodyRoute(c, parseEditInput, (stub, input) => stub.edit(input));
-}
+const editMessageRoute = (c: IContext): Promise<Response> => {
+  return handleJsonBodyRoute(c, parseEditInput, (stub, input) =>
+    stub.edit(input),
+  );
+};
 
-function deleteRoute(c: IContext): Promise<Response> {
-  return jsonBodyRoute(c, parseDeleteInput, (stub, input) =>
+const deleteMessageRoute = (c: IContext): Promise<Response> => {
+  return handleJsonBodyRoute(c, parseDeleteInput, (stub, input) =>
     stub.deleteMessage(input),
   );
-}
+};
 
-function reactRoute(c: IContext): Promise<Response> {
-  return jsonBodyRoute(c, parseReactInput, (stub, input) => stub.react(input));
-}
+const reactRoute = (c: IContext): Promise<Response> => {
+  return handleJsonBodyRoute(c, parseReactInput, (stub, input) =>
+    stub.react(input),
+  );
+};
 
-function readRoute(c: IContext): Promise<Response> {
-  return jsonBodyRoute(c, parseReadInput, (stub, input) =>
+const markReadRoute = (c: IContext): Promise<Response> => {
+  return handleJsonBodyRoute(c, parseReadInput, (stub, input) =>
     stub.markRead(input),
   );
-}
+};
 
-function typingRoute(c: IContext): Promise<Response> {
-  return jsonBodyRoute(c, parseTypingInput, (stub, input) =>
+const setTypingRoute = (c: IContext): Promise<Response> => {
+  return handleJsonBodyRoute(c, parseTypingInput, (stub, input) =>
     stub.typing(input),
   );
-}
+};
 
-function subscribeRoute(c: IContext): Promise<Response> {
-  return jsonBodyRoute(c, parseWebhookInput, (stub, input) =>
+const subscribeWebhookRoute = (c: IContext): Promise<Response> => {
+  return handleJsonBodyRoute(c, parseWebhookInput, (stub, input) =>
     stub.subscribe(input),
   );
-}
+};
 
-function unsubscribeRoute(c: IContext): Promise<Response> {
-  return jsonBodyRoute(c, parseIdInput, (stub, input) =>
+const unsubscribeWebhookRoute = (c: IContext): Promise<Response> => {
+  return handleJsonBodyRoute(c, parseIdInput, (stub, input) =>
     stub.unsubscribe(input.id),
   );
-}
+};
 
-async function streamMedia(
+const streamMedia = async (
   c: IContext,
   query: IMediaFileQuery,
-): Promise<Response> {
-  const stub = stubFor(c);
+): Promise<Response> => {
+  const stub = getDriverStub(c);
   const row = await stub.getMediaRow({ chat: query.chat, id: query.id });
   if (!row) return c.json({ error: "not found" }, 404);
   if (row.status !== "done" || !row.r2Key) {
@@ -209,92 +215,94 @@ async function streamMedia(
     contentType: object.httpMetadata?.contentType,
   });
   return new Response(object.body, { headers });
-}
+};
 
-async function mediaFileRoute(c: IContext): Promise<Response> {
+const getMediaFileRoute = async (c: IContext): Promise<Response> => {
   const query = parseMediaFileQuery({
     chat: c.req.query("chat"),
     id: c.req.query("id"),
   });
   if (!query) return c.json({ error: "chat and id are required" }, 400);
-  if (c.get("driver") === "tg") return tgDownloadRoute(c, query);
+  if (c.get("driver") === "tg") return handleTgDownloadRoute(c, query);
   try {
     return await streamMedia(c, query);
   } catch (error) {
     const failure = classifyRpcError(error);
     return c.json(failure.body, failure.status);
   }
-}
+};
 
-async function drainMediaRoute(c: IContext): Promise<Response> {
+const drainMediaRoute = async (c: IContext): Promise<Response> => {
   const parsed = parseLimitBody(await c.req.text());
   if (!parsed.ok) return c.json({ error: "invalid limit" }, 400);
   return respondWithRpc(c, async () => ({
-    queued: await stubFor(c).drainMedia(parsed.limit),
+    queued: await getDriverStub(c).drainMedia(parsed.limit),
   }));
-}
+};
 
-async function retryMediaRoute(c: IContext): Promise<Response> {
+const retryMediaRoute = async (c: IContext): Promise<Response> => {
   const parsed = parseLimitBody(await c.req.text());
   if (!parsed.ok) return c.json({ error: "invalid limit" }, 400);
   return respondWithRpc(c, async () => ({
-    retried: await stubFor(c).retryMedia(parsed.limit),
+    retried: await getDriverStub(c).retryMedia(parsed.limit),
   }));
-}
+};
 
-function svgResponse(svg: string): Response {
+const createSvgResponse = (svg: string): Response => {
   return new Response(svg, {
     headers: {
       "content-type": "image/svg+xml; charset=utf-8",
       "cache-control": "no-store",
     },
   });
-}
+};
 
-async function tgQrSvg(c: IContext): Promise<Response> {
+const renderTgQrSvg = async (c: IContext): Promise<Response> => {
   const stub = getTgStub(c.env);
   if (!stub) return c.json({ error: "telegram driver not configured" }, 404);
   const login = await stub.loginStatus();
   if (!login.qrSvg) return c.json({ error: "no QR code available" }, 404);
-  return svgResponse(login.qrSvg);
-}
+  return createSvgResponse(login.qrSvg);
+};
 
-async function qrSvgRoute(c: IContext): Promise<Response> {
+const getQrSvgRoute = async (c: IContext): Promise<Response> => {
   try {
-    if (c.get("driver") === "tg") return await tgQrSvg(c);
-    const status = await stubFor(c).status();
+    if (c.get("driver") === "tg") return await renderTgQrSvg(c);
+    const status = await getDriverStub(c).status();
     if (!status.qr) return c.json({ error: "no QR code available" }, 404);
-    return svgResponse(renderQrSvg(status.qr));
+    return createSvgResponse(renderQrSvg(status.qr));
   } catch (error) {
     const failure = classifyRpcError(error);
     return c.json(failure.body, failure.status);
   }
-}
+};
 
-function pairSnapshotRoute(c: IContext): Promise<Response> {
-  if (c.get("driver") === "tg") return tgRoute(c, (stub) => stub.loginStatus());
-  return respondWithRpc(c, () => stubFor(c).status());
-}
+const getPairSnapshotRoute = (c: IContext): Promise<Response> => {
+  if (c.get("driver") === "tg")
+    return handleTgRoute(c, (stub) => stub.loginStatus());
+  return respondWithRpc(c, () => getDriverStub(c).status());
+};
 
-function pairStartRoute(c: IContext): Promise<Response> {
-  if (c.get("driver") === "tg") return tgRoute(c, (stub) => stub.loginQr());
-  return respondWithRpc(c, () => stubFor(c).start());
-}
+const startPairRoute = (c: IContext): Promise<Response> => {
+  if (c.get("driver") === "tg")
+    return handleTgRoute(c, (stub) => stub.loginQr());
+  return respondWithRpc(c, () => getDriverStub(c).start());
+};
 
-async function tgRoute(
+const handleTgRoute = async (
   c: IContext,
   run: (stub: ITgBridgeStub) => Promise<object>,
-): Promise<Response> {
+): Promise<Response> => {
   const stub = getTgStub(c.env);
   if (!stub) return c.json({ error: "telegram driver not configured" }, 404);
   return respondWithRpc(c, () => run(stub));
-}
+};
 
-async function tgJsonRoute<T extends object>(
+const handleTgJsonRoute = async <T extends object>(
   c: IContext,
   parse: (body: unknown) => T | null,
   run: (stub: ITgBridgeStub, input: T) => Promise<object>,
-): Promise<Response> {
+): Promise<Response> => {
   const stub = getTgStub(c.env);
   if (!stub) return c.json({ error: "telegram driver not configured" }, 404);
   const parsed = parseJsonText(await c.req.text());
@@ -302,62 +310,64 @@ async function tgJsonRoute<T extends object>(
   const input = parse(parsed.value);
   if (input === null) return c.json({ error: "invalid input" }, 400);
   return respondWithRpc(c, () => run(stub, input));
-}
+};
 
-function tgLoginStatusRoute(c: IContext): Promise<Response> {
-  return tgRoute(c, (stub) => stub.loginStatus());
-}
+const handleTgLoginStatusRoute = (c: IContext): Promise<Response> => {
+  return handleTgRoute(c, (stub) => stub.loginStatus());
+};
 
-function tgLoginQrRoute(c: IContext): Promise<Response> {
-  return tgRoute(c, (stub) => stub.loginQr());
-}
+const handleTgLoginQrRoute = (c: IContext): Promise<Response> => {
+  return handleTgRoute(c, (stub) => stub.loginQr());
+};
 
-function tgReloginRoute(c: IContext): Promise<Response> {
-  return tgRoute(c, (stub) => stub.relogin());
-}
+const handleTgReloginRoute = (c: IContext): Promise<Response> => {
+  return handleTgRoute(c, (stub) => stub.relogin());
+};
 
-function tgLoginPhoneRoute(c: IContext): Promise<Response> {
-  return tgJsonRoute(c, parsePhoneInput, (stub, input) =>
+const handleTgLoginPhoneRoute = (c: IContext): Promise<Response> => {
+  return handleTgJsonRoute(c, parsePhoneInput, (stub, input) =>
     stub.loginPhone(input),
   );
-}
+};
 
-function tgLoginCodeRoute(c: IContext): Promise<Response> {
-  return tgJsonRoute(c, parseCodeInput, (stub, input) => stub.loginCode(input));
-}
+const handleTgLoginCodeRoute = (c: IContext): Promise<Response> => {
+  return handleTgJsonRoute(c, parseCodeInput, (stub, input) =>
+    stub.loginCode(input),
+  );
+};
 
-function tgLoginPasswordRoute(c: IContext): Promise<Response> {
-  return tgJsonRoute(c, parsePasswordInput, (stub, input) =>
+const handleTgLoginPasswordRoute = (c: IContext): Promise<Response> => {
+  return handleTgJsonRoute(c, parsePasswordInput, (stub, input) =>
     stub.loginPassword(input),
   );
-}
+};
 
-function tgImportSessionRoute(c: IContext): Promise<Response> {
-  return tgJsonRoute(c, parseSessionInput, (stub, input) =>
+const handleTgImportSessionRoute = (c: IContext): Promise<Response> => {
+  return handleTgJsonRoute(c, parseSessionInput, (stub, input) =>
     stub.importSession(input),
   );
-}
+};
 
-function tgCreateGroupRoute(c: IContext): Promise<Response> {
-  return tgJsonRoute(c, parseGroupInput, (stub, input) =>
+const handleTgCreateGroupRoute = (c: IContext): Promise<Response> => {
+  return handleTgJsonRoute(c, parseGroupInput, (stub, input) =>
     stub.createGroup(input),
   );
-}
+};
 
-function tgSendMediaRoute(c: IContext): Promise<Response> {
-  return tgJsonRoute(c, parseSendMediaInput, (stub, input) =>
+const handleTgSendMediaRoute = (c: IContext): Promise<Response> => {
+  return handleTgJsonRoute(c, parseSendMediaInput, (stub, input) =>
     stub.sendMedia(input),
   );
-}
+};
 
-function decodeBase64(value: string): Uint8Array {
+const decodeBase64 = (value: string): Uint8Array => {
   return Uint8Array.from(atob(value), (char) => char.charCodeAt(0));
-}
+};
 
-async function tgDownloadRoute(
+const handleTgDownloadRoute = async (
   c: IContext,
   query: IMediaFileQuery,
-): Promise<Response> {
+): Promise<Response> => {
   const stub = getTgStub(c.env);
   if (!stub) return c.json({ error: "telegram driver not configured" }, 404);
   try {
@@ -373,26 +383,23 @@ async function tgDownloadRoute(
     const failure = classifyRpcError(error);
     return c.json(failure.body, failure.status);
   }
-}
+};
 
-async function tgMediaRoute(c: IContext): Promise<Response> {
+const handleTgMediaRoute = async (c: IContext): Promise<Response> => {
   const query = parseMediaFileQuery({
     chat: c.req.query("chat"),
     id: c.req.query("id"),
   });
   if (!query) return c.json({ error: "chat and id are required" }, 400);
-  return tgDownloadRoute(c, query);
-}
+  return handleTgDownloadRoute(c, query);
+};
 
-const noStoreMiddleware: MiddlewareHandler<IBridgeHonoEnv> = async (
-  c,
-  next,
-) => {
+const setNoStoreHeader: MiddlewareHandler<IBridgeHonoEnv> = async (c, next) => {
   await next();
   c.header("cache-control", "no-store");
 };
 
-const driverMiddleware: MiddlewareHandler<IBridgeHonoEnv> = async (c, next) => {
+const assignDriver: MiddlewareHandler<IBridgeHonoEnv> = async (c, next) => {
   const fromPath = parsePathDriver(c.req.path);
   if (fromPath.kind === "unknown") {
     return c.json({ error: "unknown driver" }, 404);
@@ -410,86 +417,88 @@ const driverMiddleware: MiddlewareHandler<IBridgeHonoEnv> = async (c, next) => {
 
 type IBridgeApp = Hono<IBridgeHonoEnv>;
 
-function registerPages(app: IBridgeApp): void {
+const registerPages = (app: IBridgeApp): void => {
   app.get("/", (c) => c.html(renderStatusPage()));
   app.get("/log", (c) => c.html(renderLogPage()));
   app.get("/qr", (c) => c.html(renderQrPage()));
-}
+};
 
-function registerControlRoutes(app: IBridgeApp, prefix: string): void {
-  app.get(`${prefix}/qr.svg`, (c) => qrSvgRoute(c));
+const registerControlRoutes = (app: IBridgeApp, prefix: string): void => {
+  app.get(`${prefix}/qr.svg`, (c) => getQrSvgRoute(c));
   app.get(`${prefix}/status`, (c) =>
-    respondWithRpc(c, () => stubFor(c).status()),
+    respondWithRpc(c, () => getDriverStub(c).status()),
   );
   app.post(`${prefix}/start`, (c) =>
-    respondWithRpc(c, () => stubFor(c).start()),
+    respondWithRpc(c, () => getDriverStub(c).start()),
   );
-  app.post(`${prefix}/stop`, (c) => respondWithRpc(c, () => stubFor(c).stop()));
+  app.post(`${prefix}/stop`, (c) =>
+    respondWithRpc(c, () => getDriverStub(c).stop()),
+  );
   app.post(`${prefix}/logout`, (c) =>
-    respondWithRpc(c, () => stubFor(c).logout()),
+    respondWithRpc(c, () => getDriverStub(c).logout()),
   );
   app.post(`${prefix}/signout`, (c) =>
-    respondWithRpc(c, () => stubFor(c).logout()),
+    respondWithRpc(c, () => getDriverStub(c).logout()),
   );
-  app.get(`${prefix}/pair`, (c) => pairSnapshotRoute(c));
-  app.post(`${prefix}/pair`, (c) => pairStartRoute(c));
-}
+  app.get(`${prefix}/pair`, (c) => getPairSnapshotRoute(c));
+  app.post(`${prefix}/pair`, (c) => startPairRoute(c));
+};
 
-function registerMessageRoutes(app: IBridgeApp, prefix: string): void {
-  app.get(`${prefix}/messages`, (c) => messagesRoute(c));
-  app.get(`${prefix}/chats`, (c) => chatsRoute(c));
-  app.get(`${prefix}/events`, (c) => eventsRoute(c));
-  app.get(`${prefix}/event-log`, (c) => eventLogRoute(c));
-  app.post(`${prefix}/send`, (c) => sendRoute(c));
-  app.post(`${prefix}/edit`, (c) => editRoute(c));
-  app.post(`${prefix}/delete`, (c) => deleteRoute(c));
+const registerMessageRoutes = (app: IBridgeApp, prefix: string): void => {
+  app.get(`${prefix}/messages`, (c) => listMessagesRoute(c));
+  app.get(`${prefix}/chats`, (c) => listChatsRoute(c));
+  app.get(`${prefix}/events`, (c) => listEventsRoute(c));
+  app.get(`${prefix}/event-log`, (c) => listEventLogRoute(c));
+  app.post(`${prefix}/send`, (c) => sendMessageRoute(c));
+  app.post(`${prefix}/edit`, (c) => editMessageRoute(c));
+  app.post(`${prefix}/delete`, (c) => deleteMessageRoute(c));
   app.post(`${prefix}/react`, (c) => reactRoute(c));
-  app.post(`${prefix}/read`, (c) => readRoute(c));
-  app.post(`${prefix}/typing`, (c) => typingRoute(c));
-}
+  app.post(`${prefix}/read`, (c) => markReadRoute(c));
+  app.post(`${prefix}/typing`, (c) => setTypingRoute(c));
+};
 
-function registerMediaRoutes(app: IBridgeApp, prefix: string): void {
-  app.get(`${prefix}/media`, (c) => mediaRoute(c));
+const registerMediaRoutes = (app: IBridgeApp, prefix: string): void => {
+  app.get(`${prefix}/media`, (c) => listMediaRoute(c));
   app.get(`${prefix}/media/stats`, (c) =>
-    respondWithRpc(c, () => stubFor(c).mediaStats()),
+    respondWithRpc(c, () => getDriverStub(c).mediaStats()),
   );
-  app.get(`${prefix}/media/file`, (c) => mediaFileRoute(c));
+  app.get(`${prefix}/media/file`, (c) => getMediaFileRoute(c));
   app.post(`${prefix}/media/drain`, (c) => drainMediaRoute(c));
   app.post(`${prefix}/media/retry`, (c) => retryMediaRoute(c));
   app.get(`${prefix}/webhooks`, (c) =>
-    respondWithRpc(c, () => stubFor(c).listWebhooks()),
+    respondWithRpc(c, () => getDriverStub(c).listWebhooks()),
   );
-  app.post(`${prefix}/webhooks`, (c) => subscribeRoute(c));
-  app.post(`${prefix}/webhooks/delete`, (c) => unsubscribeRoute(c));
-}
+  app.post(`${prefix}/webhooks`, (c) => subscribeWebhookRoute(c));
+  app.post(`${prefix}/webhooks/delete`, (c) => unsubscribeWebhookRoute(c));
+};
 
-function registerBridgeRoutes(app: IBridgeApp, prefix: string): void {
+const registerBridgeRoutes = (app: IBridgeApp, prefix: string): void => {
   registerControlRoutes(app, prefix);
   registerMessageRoutes(app, prefix);
   registerMediaRoutes(app, prefix);
-}
+};
 
-function registerTelegramExtras(app: IBridgeApp, prefix: string): void {
-  app.get(`${prefix}/login/status`, (c) => tgLoginStatusRoute(c));
-  app.post(`${prefix}/login/qr`, (c) => tgLoginQrRoute(c));
-  app.post(`${prefix}/login/phone`, (c) => tgLoginPhoneRoute(c));
-  app.post(`${prefix}/login/code`, (c) => tgLoginCodeRoute(c));
-  app.post(`${prefix}/login/password`, (c) => tgLoginPasswordRoute(c));
-  app.post(`${prefix}/relogin`, (c) => tgReloginRoute(c));
-  app.post(`${prefix}/session/import`, (c) => tgImportSessionRoute(c));
-  app.post(`${prefix}/group`, (c) => tgCreateGroupRoute(c));
-  app.post(`${prefix}/media/send`, (c) => tgSendMediaRoute(c));
-}
+const registerTelegramExtras = (app: IBridgeApp, prefix: string): void => {
+  app.get(`${prefix}/login/status`, (c) => handleTgLoginStatusRoute(c));
+  app.post(`${prefix}/login/qr`, (c) => handleTgLoginQrRoute(c));
+  app.post(`${prefix}/login/phone`, (c) => handleTgLoginPhoneRoute(c));
+  app.post(`${prefix}/login/code`, (c) => handleTgLoginCodeRoute(c));
+  app.post(`${prefix}/login/password`, (c) => handleTgLoginPasswordRoute(c));
+  app.post(`${prefix}/relogin`, (c) => handleTgReloginRoute(c));
+  app.post(`${prefix}/session/import`, (c) => handleTgImportSessionRoute(c));
+  app.post(`${prefix}/group`, (c) => handleTgCreateGroupRoute(c));
+  app.post(`${prefix}/media/send`, (c) => handleTgSendMediaRoute(c));
+};
 
-export function createApp() {
+export const createApp = () => {
   const app = new Hono<IBridgeHonoEnv>()
-    .use("*", noStoreMiddleware)
+    .use("*", setNoStoreHeader)
     .use("*", createAuthMiddleware())
-    .use("*", driverMiddleware);
+    .use("*", assignDriver);
   registerPages(app);
   registerBridgeRoutes(app, "");
   registerTelegramExtras(app, "/telegram");
-  app.get("/telegram/media", (c) => tgMediaRoute(c));
+  app.get("/telegram/media", (c) => handleTgMediaRoute(c));
   registerBridgeRoutes(app, "/api/whatsapp");
   registerBridgeRoutes(app, "/api/telegram");
   registerTelegramExtras(app, "/api/telegram");
@@ -497,6 +506,6 @@ export function createApp() {
     .notFound((c) => c.json({ error: "not found" }, 404))
     .onError((_error, c) => c.json({ error: "internal error" }, 500));
   return app;
-}
+};
 
-export type AppType = ReturnType<typeof createApp>;
+export type IAppType = ReturnType<typeof createApp>;

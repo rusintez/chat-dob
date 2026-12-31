@@ -5,7 +5,11 @@ import {
 } from "cloudflare:workers";
 
 import type { IBridgeMediaJob } from "../core/types.ts";
-import { MediaExpiredError, mediaObjectKey, openMediaStream } from "./media.ts";
+import {
+  MediaExpiredError,
+  getMediaObjectKey,
+  openMediaStream,
+} from "./media.ts";
 import type { IWaMediaLocation, IWaWorkflowEnv } from "./wa-types.ts";
 
 export type IWaMediaWorkflowResult = {
@@ -15,10 +19,10 @@ export type IWaMediaWorkflowResult = {
   readonly error: string | null;
 };
 
-function bridgeName(env: IWaWorkflowEnv): string {
+const getBridgeName = (env: IWaWorkflowEnv): string => {
   const name = env.BRIDGE_ID?.trim();
   return name ? name : "default";
-}
+};
 
 type IMediaReport = {
   readonly status: "done" | "error";
@@ -28,7 +32,7 @@ type IMediaReport = {
 
 type IStoreResult = { readonly key: string; readonly bytes: number };
 
-async function reportMedia({
+const reportMedia = async ({
   env,
   job,
   report,
@@ -36,9 +40,11 @@ async function reportMedia({
   env: IWaWorkflowEnv;
   job: IBridgeMediaJob;
   report: IMediaReport;
-}): Promise<void> {
+}): Promise<void> => {
   try {
-    await env.WA_SYNC.get(env.WA_SYNC.idFromName(bridgeName(env))).updateMedia({
+    await env.WA_SYNC.get(
+      env.WA_SYNC.idFromName(getBridgeName(env)),
+    ).updateMedia({
       chat: job.chat,
       id: job.messageId,
       status: report.status,
@@ -48,20 +54,20 @@ async function reportMedia({
   } catch {
     // best effort; the workflow result still records the outcome
   }
-}
+};
 
 /**
  * R2 put requires a known stream length. WhatsApp's fileLength gives the
  * plaintext size, so the decrypted stream is wrapped in a FixedLengthStream;
  * the rare size-less message is buffered instead.
  */
-async function toPutBody({
+const buildPutBody = async ({
   stream,
   size,
 }: {
   stream: ReadableStream<Uint8Array>;
   size: number | null;
-}): Promise<ReadableStream<Uint8Array> | Uint8Array> {
+}): Promise<ReadableStream<Uint8Array> | Uint8Array> => {
   if (size !== null && size > 0) {
     const fixed = new FixedLengthStream(size);
     // FixedLengthStream errors its readable half if the stream does not match
@@ -71,7 +77,7 @@ async function toPutBody({
   }
   const buffer = await new Response(stream).arrayBuffer();
   return new Uint8Array(buffer);
-}
+};
 
 /**
  * Downloads, decrypts, and stores one WhatsApp media message in R2.
@@ -82,10 +88,10 @@ export class MediaWorkflow extends WorkflowEntrypoint<
   IBridgeMediaJob
 > {
   private async storeOnce(job: IBridgeMediaJob): Promise<IStoreResult> {
-    const key = mediaObjectKey(job);
+    const key = getMediaObjectKey(job);
     const stream = await openMediaStream(job);
     try {
-      const body = await toPutBody({ stream, size: job.size });
+      const body = await buildPutBody({ stream, size: job.size });
       const object = await this.env.MEDIA_BUCKET.put(key, body, {
         httpMetadata: {
           contentType: job.mime ?? "application/octet-stream",
@@ -107,7 +113,7 @@ export class MediaWorkflow extends WorkflowEntrypoint<
     job: IBridgeMediaJob,
   ): Promise<IBridgeMediaJob> {
     const stub = this.env.WA_SYNC.get(
-      this.env.WA_SYNC.idFromName(bridgeName(this.env)),
+      this.env.WA_SYNC.idFromName(getBridgeName(this.env)),
     );
     const location: IWaMediaLocation = await stub.refreshMedia({
       chat: job.chat,

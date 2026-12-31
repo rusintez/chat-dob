@@ -4,8 +4,8 @@ import {
   decideWatchdog,
   describeError,
   parsePositiveInt,
-  retryDelayMs,
-  statusCodeOf,
+  getRetryDelayMs,
+  getStatusCode,
 } from "../src/core/connection-policy.ts";
 import { parseMessagePayload, parseMessageRef } from "../src/core/payload.ts";
 
@@ -57,15 +57,15 @@ describe("connection policy", () => {
   });
 
   it("backs off exponentially with a cap", () => {
-    expect(retryDelayMs({ failures: 1, baseMs: 3_000, maxMs: 60_000 })).toBe(
+    expect(getRetryDelayMs({ failures: 1, baseMs: 3_000, maxMs: 60_000 })).toBe(
       3_000,
     );
-    expect(retryDelayMs({ failures: 3, baseMs: 3_000, maxMs: 60_000 })).toBe(
+    expect(getRetryDelayMs({ failures: 3, baseMs: 3_000, maxMs: 60_000 })).toBe(
       12_000,
     );
-    expect(retryDelayMs({ failures: 50, baseMs: 3_000, maxMs: 60_000 })).toBe(
-      60_000,
-    );
+    expect(
+      getRetryDelayMs({ failures: 50, baseMs: 3_000, maxMs: 60_000 }),
+    ).toBe(60_000);
   });
 
   it("parses positive ints and describes errors", () => {
@@ -74,7 +74,7 @@ describe("connection policy", () => {
     expect(parsePositiveInt(undefined, 30)).toBe(30);
     expect(describeError(new Error("boom"))).toBe("boom");
     expect(describeError("text")).toBe("text");
-    expect(statusCodeOf({ output: { statusCode: 401 } })).toBe(401);
+    expect(getStatusCode({ output: { statusCode: 401 } })).toBe(401);
   });
 });
 

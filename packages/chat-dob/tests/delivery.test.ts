@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import { flushWebhooks, webhookRetryDelayMs } from "../src/core/delivery.ts";
+import { flushWebhooks, getWebhookRetryDelayMs } from "../src/core/delivery.ts";
 import { signWebhook, verifyWebhook } from "../src/core/hmac.ts";
 import {
   createWebhook,
@@ -142,7 +142,7 @@ describe("flushWebhooks", () => {
     expect(hook?.cursor).toBe(0);
     expect(hook?.attempts).toBe(1);
     expect(hook?.lastError).toBe("HTTP 500");
-    expect(hook?.nextAttemptAt).toBe(1000 + webhookRetryDelayMs(1));
+    expect(hook?.nextAttemptAt).toBe(1000 + getWebhookRetryDelayMs(1));
   });
 
   it("only delivers subscribed kinds", async () => {

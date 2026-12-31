@@ -151,41 +151,41 @@ type IStoredWebhook = {
   created_at: number;
 };
 
-function totalChanges(sql: ISql): number {
+const countTotalChanges = (sql: ISql): number => {
   const row = sql
     .exec<{ n: number }>("SELECT total_changes() AS n")
     .toArray()[0];
   return row?.n ?? 0;
-}
+};
 
-export function clampLimit(limit: number): number {
+export const clampLimit = (limit: number): number => {
   if (!Number.isFinite(limit)) return DEFAULT_MESSAGE_LIMIT;
   return Math.min(MAX_MESSAGE_LIMIT, Math.max(1, Math.floor(limit)));
-}
+};
 
-export function clampEventLimit(limit: number): number {
+export const clampEventLimit = (limit: number): number => {
   if (!Number.isFinite(limit)) return DEFAULT_EVENT_LIMIT;
   return Math.min(MAX_EVENT_LIMIT, Math.max(1, Math.floor(limit)));
-}
+};
 
-export function initBridgeSchema(sql: ISql): void {
+export const initBridgeSchema = (sql: ISql): void => {
   for (const statement of SCHEMA) sql.exec<ISqlRow>(statement);
-}
+};
 
-export function getMeta({
+export const getMeta = ({
   sql,
   key,
 }: {
   sql: ISql;
   key: string;
-}): string | null {
+}): string | null => {
   const row = sql
     .exec<{ v: string }>("SELECT v FROM meta WHERE k = ?", key)
     .toArray()[0];
   return row?.v ?? null;
-}
+};
 
-export function setMeta({
+export const setMeta = ({
   sql,
   key,
   value,
@@ -193,7 +193,7 @@ export function setMeta({
   sql: ISql;
   key: string;
   value: string;
-}): void {
+}): void => {
   sql
     .exec<ISqlRow>(
       "INSERT OR REPLACE INTO meta (k, v) VALUES (?, ?)",
@@ -201,9 +201,9 @@ export function setMeta({
       value,
     )
     .toArray();
-}
+};
 
-export function setMetaIfChanged({
+export const setMetaIfChanged = ({
   sql,
   key,
   value,
@@ -211,31 +211,37 @@ export function setMetaIfChanged({
   sql: ISql;
   key: string;
   value: string;
-}): boolean {
+}): boolean => {
   if (getMeta({ sql, key }) === value) return false;
   setMeta({ sql, key, value });
   return true;
-}
+};
 
-export function metaNumber({ sql, key }: { sql: ISql; key: string }): number {
-  const value = Number(getMeta({ sql, key }) ?? 0);
-  return Number.isFinite(value) ? value : 0;
-}
-
-export function metaNumberOrNull({
+export const getMetaNumber = ({
   sql,
   key,
 }: {
   sql: ISql;
   key: string;
-}): number | null {
+}): number => {
+  const value = Number(getMeta({ sql, key }) ?? 0);
+  return Number.isFinite(value) ? value : 0;
+};
+
+export const getMetaNumberOrNull = ({
+  sql,
+  key,
+}: {
+  sql: ISql;
+  key: string;
+}): number | null => {
   const raw = getMeta({ sql, key });
   if (raw === null || raw === "") return null;
   const parsed = Number(raw);
   return Number.isFinite(parsed) ? parsed : null;
-}
+};
 
-export function bumpMeta({
+export const bumpMeta = ({
   sql,
   key,
   by = 1,
@@ -243,20 +249,20 @@ export function bumpMeta({
   sql: ISql;
   key: string;
   by?: number;
-}): number {
-  const next = metaNumber({ sql, key }) + by;
+}): number => {
+  const next = getMetaNumber({ sql, key }) + by;
   setMeta({ sql, key, value: String(next) });
   return next;
-}
+};
 
-export function insertMessages({
+export const insertMessages = ({
   sql,
   rows,
 }: {
   sql: ISql;
   rows: readonly IBridgeMessageRow[];
-}): number {
-  const before = totalChanges(sql);
+}): number => {
+  const before = countTotalChanges(sql);
   for (const row of rows) {
     const cursor = sql.exec<ISqlRow>(
       "INSERT OR IGNORE INTO messages (id, chat, ts, from_me, sender, kind, body) VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -270,10 +276,10 @@ export function insertMessages({
     );
     cursor.toArray();
   }
-  return totalChanges(sql) - before;
-}
+  return countTotalChanges(sql) - before;
+};
 
-function toMessageRow(row: IStoredMessage): IBridgeMessageRow {
+const mapMessageRow = (row: IStoredMessage): IBridgeMessageRow => {
   return {
     id: row.id,
     chat: row.chat,
@@ -283,9 +289,9 @@ function toMessageRow(row: IStoredMessage): IBridgeMessageRow {
     kind: row.kind,
     body: row.body,
   };
-}
+};
 
-export function getMessageRow({
+export const getMessageRow = ({
   sql,
   chat,
   id,
@@ -293,7 +299,7 @@ export function getMessageRow({
   sql: ISql;
   chat: string;
   id: string;
-}): IBridgeMessageRow | null {
+}): IBridgeMessageRow | null => {
   const row = sql
     .exec<IStoredMessage>(
       "SELECT id, chat, ts, from_me, sender, kind, body FROM messages WHERE chat = ? AND id = ? LIMIT 1",
@@ -301,16 +307,16 @@ export function getMessageRow({
       id,
     )
     .toArray()[0];
-  return row ? toMessageRow(row) : null;
-}
+  return row ? mapMessageRow(row) : null;
+};
 
-export function updateMessageRow({
+export const updateMessageRow = ({
   sql,
   row,
 }: {
   sql: ISql;
   row: IBridgeMessageRow;
-}): void {
+}): void => {
   sql
     .exec<ISqlRow>(
       "UPDATE messages SET ts = ?, from_me = ?, sender = ?, kind = ?, body = ? WHERE chat = ? AND id = ?",
@@ -323,9 +329,9 @@ export function updateMessageRow({
       row.id,
     )
     .toArray();
-}
+};
 
-export function deleteMessageRow({
+export const deleteMessageRow = ({
   sql,
   chat,
   id,
@@ -333,20 +339,20 @@ export function deleteMessageRow({
   sql: ISql;
   chat: string;
   id: string;
-}): void {
+}): void => {
   sql
     .exec<ISqlRow>("DELETE FROM messages WHERE chat = ? AND id = ?", chat, id)
     .toArray();
-}
+};
 
-export function countMessages(sql: ISql): number {
+export const countMessages = (sql: ISql): number => {
   const row = sql
     .exec<{ n: number }>("SELECT COUNT(*) AS n FROM messages")
     .toArray()[0];
   return row?.n ?? 0;
-}
+};
 
-export function latestMessages({
+export const listLatestMessages = ({
   sql,
   limit,
   chat,
@@ -354,7 +360,7 @@ export function latestMessages({
   sql: ISql;
   limit: number;
   chat?: string | null | undefined;
-}): IBridgeMessageRow[] {
+}): IBridgeMessageRow[] => {
   const params: (string | number)[] = [];
   let query = "SELECT id, chat, ts, from_me, sender, kind, body FROM messages";
   if (chat) {
@@ -364,16 +370,16 @@ export function latestMessages({
   query += " ORDER BY ts DESC, id DESC LIMIT ?";
   params.push(clampLimit(limit));
   const rows = sql.exec<IStoredMessage>(query, ...params).toArray();
-  return rows.map(toMessageRow);
-}
+  return rows.map(mapMessageRow);
+};
 
-export function upsertChats({
+export const upsertChats = ({
   sql,
   chats,
 }: {
   sql: ISql;
   chats: readonly { id: string; name: string | null }[];
-}): void {
+}): void => {
   const now = Date.now();
   for (const chat of chats) {
     if (!chat.name) continue;
@@ -388,15 +394,15 @@ export function upsertChats({
       )
       .toArray();
   }
-}
+};
 
-export function listChats({
+export const listChats = ({
   sql,
   limit,
 }: {
   sql: ISql;
   limit: number;
-}): IBridgeChatRow[] {
+}): IBridgeChatRow[] => {
   const rows = sql
     .exec<IStoredChat>(
       `SELECT m.chat AS id, c.name AS name, MAX(m.ts) AS last_ts,
@@ -415,15 +421,15 @@ export function listChats({
     messages: row.messages,
     preview: row.preview ?? "",
   }));
-}
+};
 
-export function listRecentChats({
+export const listRecentChats = ({
   sql,
   limit,
 }: {
   sql: ISql;
   limit: number;
-}): string[] {
+}): string[] => {
   return sql
     .exec<{ chat: string }>(
       "SELECT chat FROM messages GROUP BY chat ORDER BY MAX(ts) DESC LIMIT ?",
@@ -431,15 +437,15 @@ export function listRecentChats({
     )
     .toArray()
     .map((row) => row.chat);
-}
+};
 
-export function insertEvents({
+export const insertEvents = ({
   sql,
   events,
 }: {
   sql: ISql;
   events: readonly IBridgeEventDraft[];
-}): number {
+}): number => {
   for (const event of events) {
     const payload =
       event.payload === undefined ? null : JSON.stringify(event.payload);
@@ -460,18 +466,18 @@ export function insertEvents({
     MAX_EVENT_ROWS,
   );
   return events.length;
-}
+};
 
-function parsePayload(raw: string | null): unknown {
+const parsePayload = (raw: string | null): unknown => {
   if (raw === null) return null;
   try {
     return JSON.parse(raw) as unknown;
   } catch {
     return null;
   }
-}
+};
 
-function toEventRow(row: IStoredEvent): IBridgeEventRow {
+const mapEventRow = (row: IStoredEvent): IBridgeEventRow => {
   return {
     seq: row.seq,
     ts: row.ts,
@@ -481,25 +487,25 @@ function toEventRow(row: IStoredEvent): IBridgeEventRow {
     summary: row.summary,
     payload: parsePayload(row.payload),
   };
-}
+};
 
-export function latestEvents({
+export const listLatestEvents = ({
   sql,
   limit,
 }: {
   sql: ISql;
   limit: number;
-}): IBridgeEventRow[] {
+}): IBridgeEventRow[] => {
   return sql
     .exec<IStoredEvent>(
       "SELECT seq, ts, kind, chat, sender, summary, payload FROM events ORDER BY seq DESC LIMIT ?",
       clampEventLimit(limit),
     )
     .toArray()
-    .map(toEventRow);
-}
+    .map(mapEventRow);
+};
 
-function buildEventsQuery({
+const buildEventsQuery = ({
   since,
   chat,
   kinds,
@@ -509,7 +515,7 @@ function buildEventsQuery({
   chat?: string | null | undefined;
   kinds?: readonly string[] | undefined;
   limit: number;
-}): { query: string; params: (string | number)[] } {
+}): { query: string; params: (string | number)[] } => {
   const params: (string | number)[] = [since];
   let query =
     "SELECT seq, ts, kind, chat, sender, summary, payload FROM events WHERE seq > ?";
@@ -525,9 +531,9 @@ function buildEventsQuery({
   query += " ORDER BY seq ASC LIMIT ?";
   params.push(limit);
   return { query, params };
-}
+};
 
-export function listEventsPage({
+export const listEventsPage = ({
   sql,
   since,
   limit,
@@ -539,7 +545,7 @@ export function listEventsPage({
   limit: number;
   kinds?: readonly string[] | undefined;
   chat?: string | null | undefined;
-}): IBridgeEventsPage {
+}): IBridgeEventsPage => {
   const capped = clampEventLimit(limit);
   const { query, params } = buildEventsQuery({
     since,
@@ -549,12 +555,12 @@ export function listEventsPage({
   });
   const rows = sql.exec<IStoredEvent>(query, ...params).toArray();
   const hasMore = rows.length > capped;
-  const events = (hasMore ? rows.slice(0, capped) : rows).map(toEventRow);
+  const events = (hasMore ? rows.slice(0, capped) : rows).map(mapEventRow);
   const last = events[events.length - 1];
   return { events, cursor: last ? last.seq : since, hasMore };
-}
+};
 
-export function recordOutbound({
+export const recordOutbound = ({
   sql,
   chat,
   id,
@@ -562,7 +568,7 @@ export function recordOutbound({
   sql: ISql;
   chat: string;
   id: string;
-}): void {
+}): void => {
   sql
     .exec<ISqlRow>(
       "INSERT OR REPLACE INTO outbound (chat, id, ts) VALUES (?, ?, ?)",
@@ -571,9 +577,9 @@ export function recordOutbound({
       Date.now(),
     )
     .toArray();
-}
+};
 
-export function isOutbound({
+export const isOutbound = ({
   sql,
   chat,
   id,
@@ -581,7 +587,7 @@ export function isOutbound({
   sql: ISql;
   chat: string;
   id: string;
-}): boolean {
+}): boolean => {
   const row = sql
     .exec<{ found: number }>(
       "SELECT 1 AS found FROM outbound WHERE chat = ? AND id = ? LIMIT 1",
@@ -590,16 +596,16 @@ export function isOutbound({
     )
     .toArray()[0];
   return row !== undefined;
-}
+};
 
-export function insertMedia({
+export const insertMedia = ({
   sql,
   items,
 }: {
   sql: ISql;
   items: readonly IBridgeMediaDraft[];
-}): number {
-  const before = totalChanges(sql);
+}): number => {
+  const before = countTotalChanges(sql);
   const now = Date.now();
   for (const item of items) {
     sql
@@ -624,16 +630,16 @@ export function insertMedia({
       )
       .toArray();
   }
-  return totalChanges(sql) - before;
-}
+  return countTotalChanges(sql) - before;
+};
 
-export function listPendingMedia({
+export const listPendingMedia = ({
   sql,
   limit,
 }: {
   sql: ISql;
   limit: number;
-}): IBridgeMediaJob[] {
+}): IBridgeMediaJob[] => {
   return sql
     .exec<IBridgeMediaJob>(
       `SELECT chat, id AS messageId, kind, media_key AS mediaKey,
@@ -643,7 +649,7 @@ export function listPendingMedia({
       Math.max(1, Math.floor(limit)),
     )
     .toArray();
-}
+};
 
 export type IErroredMedia = {
   readonly chat: string;
@@ -651,13 +657,13 @@ export type IErroredMedia = {
   readonly workflowId: string | null;
 };
 
-export function listErroredMedia({
+export const listErroredMedia = ({
   sql,
   limit,
 }: {
   sql: ISql;
   limit: number;
-}): IErroredMedia[] {
+}): IErroredMedia[] => {
   return sql
     .exec<IErroredMedia>(
       `SELECT chat, id AS messageId, workflow_id AS workflowId
@@ -666,9 +672,9 @@ export function listErroredMedia({
       Math.max(1, Math.floor(limit)),
     )
     .toArray();
-}
+};
 
-export function resetMediaError({
+export const resetMediaError = ({
   sql,
   chat,
   id,
@@ -676,7 +682,7 @@ export function resetMediaError({
   sql: ISql;
   chat: string;
   id: string;
-}): void {
+}): void => {
   sql
     .exec<ISqlRow>(
       "UPDATE media SET status = 'pending', workflow_id = NULL, error = NULL, updated_at = ? WHERE chat = ? AND id = ? AND status = 'error'",
@@ -685,9 +691,9 @@ export function resetMediaError({
       id,
     )
     .toArray();
-}
+};
 
-export function markMediaQueued({
+export const markMediaQueued = ({
   sql,
   chat,
   id,
@@ -697,7 +703,7 @@ export function markMediaQueued({
   chat: string;
   id: string;
   workflowId: string;
-}): void {
+}): void => {
   sql
     .exec<ISqlRow>(
       "UPDATE media SET status = 'running', workflow_id = ?, error = NULL, updated_at = ? WHERE chat = ? AND id = ? AND status = 'pending'",
@@ -707,9 +713,9 @@ export function markMediaQueued({
       id,
     )
     .toArray();
-}
+};
 
-export function markMediaDone({
+export const markMediaDone = ({
   sql,
   chat,
   id,
@@ -719,7 +725,7 @@ export function markMediaDone({
   chat: string;
   id: string;
   r2Key: string;
-}): void {
+}): void => {
   sql
     .exec<ISqlRow>(
       "UPDATE media SET status = 'done', r2_key = ?, error = NULL, updated_at = ? WHERE chat = ? AND id = ?",
@@ -729,9 +735,9 @@ export function markMediaDone({
       id,
     )
     .toArray();
-}
+};
 
-export function markMediaError({
+export const markMediaError = ({
   sql,
   chat,
   id,
@@ -741,7 +747,7 @@ export function markMediaError({
   chat: string;
   id: string;
   error: string;
-}): void {
+}): void => {
   sql
     .exec<ISqlRow>(
       "UPDATE media SET status = 'error', error = ?, updated_at = ? WHERE chat = ? AND id = ?",
@@ -751,9 +757,9 @@ export function markMediaError({
       id,
     )
     .toArray();
-}
+};
 
-export function listMedia({
+export const listMedia = ({
   sql,
   limit,
   chat,
@@ -761,7 +767,7 @@ export function listMedia({
   sql: ISql;
   limit: number;
   chat?: string | null | undefined;
-}): IBridgeMediaRow[] {
+}): IBridgeMediaRow[] => {
   const params: (string | number)[] = [];
   let query = `SELECT chat, id AS messageId, kind, mime, filename AS fileName,
     size, status, workflow_id AS workflowId, r2_key AS r2Key, error,
@@ -773,9 +779,9 @@ export function listMedia({
   query += " ORDER BY ts DESC, id DESC LIMIT ?";
   params.push(Math.min(200, Math.max(1, Math.floor(limit))));
   return sql.exec<IStoredMediaRow>(query, ...params).toArray();
-}
+};
 
-export function getMediaRow({
+export const getMediaRow = ({
   sql,
   chat,
   id,
@@ -783,7 +789,7 @@ export function getMediaRow({
   sql: ISql;
   chat: string;
   id: string;
-}): IBridgeMediaRow | null {
+}): IBridgeMediaRow | null => {
   const row = sql
     .exec<IStoredMediaRow>(
       `SELECT chat, id AS messageId, kind, mime, filename AS fileName,
@@ -795,9 +801,9 @@ export function getMediaRow({
     )
     .toArray()[0];
   return row ?? null;
-}
+};
 
-export function getMediaRecord({
+export const getMediaRecord = ({
   sql,
   chat,
   id,
@@ -805,7 +811,7 @@ export function getMediaRecord({
   sql: ISql;
   chat: string;
   id: string;
-}): IBridgeMediaStored | null {
+}): IBridgeMediaStored | null => {
   const row = sql
     .exec<IStoredMediaRecord>(
       `SELECT chat, id AS messageId, kind, from_me, participant, mime,
@@ -830,9 +836,9 @@ export function getMediaRecord({
     url: row.url,
     size: row.size,
   };
-}
+};
 
-export function updateMediaLocation({
+export const updateMediaLocation = ({
   sql,
   chat,
   id,
@@ -844,7 +850,7 @@ export function updateMediaLocation({
   id: string;
   directPath: string | null;
   url: string | null;
-}): void {
+}): void => {
   sql
     .exec<ISqlRow>(
       "UPDATE media SET direct_path = ?, url = ?, updated_at = ? WHERE chat = ? AND id = ?",
@@ -855,9 +861,9 @@ export function updateMediaLocation({
       id,
     )
     .toArray();
-}
+};
 
-export function mediaCounts(sql: ISql): IBridgeMediaCounts {
+export const getMediaCounts = (sql: ISql): IBridgeMediaCounts => {
   const rows = sql
     .exec<{ status: string; n: number }>(
       "SELECT status, COUNT(*) AS n FROM media GROUP BY status",
@@ -871,17 +877,17 @@ export function mediaCounts(sql: ISql): IBridgeMediaCounts {
     else if (row.status === "error") counts.error = row.n;
   }
   return counts;
-}
+};
 
-export function mediaKindStats(sql: ISql): IBridgeMediaKindCount[] {
+export const getMediaKindStats = (sql: ISql): IBridgeMediaKindCount[] => {
   return sql
     .exec<IBridgeMediaKindCount>(
       "SELECT kind, status, COUNT(*) AS n FROM media GROUP BY kind, status ORDER BY kind, status",
     )
     .toArray();
-}
+};
 
-function toWebhookRow(row: IStoredWebhook): IBridgeWebhookRow {
+const mapWebhookRow = (row: IStoredWebhook): IBridgeWebhookRow => {
   return {
     id: row.id,
     url: row.url,
@@ -893,9 +899,9 @@ function toWebhookRow(row: IStoredWebhook): IBridgeWebhookRow {
     lastError: row.last_error,
     createdAt: row.created_at,
   };
-}
+};
 
-function parseKinds(raw: string): string[] {
+const parseKinds = (raw: string): string[] => {
   try {
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -903,9 +909,9 @@ function parseKinds(raw: string): string[] {
   } catch {
     return [];
   }
-}
+};
 
-export function createWebhook({
+export const createWebhook = ({
   sql,
   id,
   url,
@@ -917,7 +923,7 @@ export function createWebhook({
   url: string;
   secret: string;
   kinds: readonly string[];
-}): IBridgeWebhookRow {
+}): IBridgeWebhookRow => {
   const now = Date.now();
   sql
     .exec<ISqlRow>(
@@ -940,37 +946,43 @@ export function createWebhook({
     lastError: null,
     createdAt: now,
   };
-}
+};
 
-export function listWebhooks({ sql }: { sql: ISql }): IBridgeWebhookRow[] {
+export const listWebhooks = ({ sql }: { sql: ISql }): IBridgeWebhookRow[] => {
   return sql
     .exec<IStoredWebhook>(
       "SELECT id, url, kinds, cursor, attempts, next_attempt_at, last_attempt_at, last_error, created_at FROM webhooks ORDER BY created_at ASC",
     )
     .toArray()
-    .map(toWebhookRow);
-}
+    .map(mapWebhookRow);
+};
 
-export function getWebhookSecret({
+export const getWebhookSecret = ({
   sql,
   id,
 }: {
   sql: ISql;
   id: string;
-}): string | null {
+}): string | null => {
   const row = sql
     .exec<{ secret: string }>("SELECT secret FROM webhooks WHERE id = ?", id)
     .toArray()[0];
   return row?.secret ?? null;
-}
+};
 
-export function removeWebhook({ sql, id }: { sql: ISql; id: string }): boolean {
+export const removeWebhook = ({
+  sql,
+  id,
+}: {
+  sql: ISql;
+  id: string;
+}): boolean => {
   const before = sql
     .exec<{ found: number }>("SELECT 1 AS found FROM webhooks WHERE id = ?", id)
     .toArray().length;
   sql.exec<ISqlRow>("DELETE FROM webhooks WHERE id = ?", id).toArray();
   return before > 0;
-}
+};
 
 export type IWebhookDeliveryUpdate = {
   readonly cursor: number;
@@ -980,7 +992,7 @@ export type IWebhookDeliveryUpdate = {
   readonly lastError: string | null;
 };
 
-export function updateWebhookDelivery({
+export const updateWebhookDelivery = ({
   sql,
   id,
   delivery,
@@ -988,7 +1000,7 @@ export function updateWebhookDelivery({
   sql: ISql;
   id: string;
   delivery: IWebhookDeliveryUpdate;
-}): void {
+}): void => {
   sql
     .exec<ISqlRow>(
       "UPDATE webhooks SET cursor = ?, attempts = ?, next_attempt_at = ?, last_attempt_at = ?, last_error = ? WHERE id = ?",
@@ -1000,4 +1012,4 @@ export function updateWebhookDelivery({
       id,
     )
     .toArray();
-}
+};

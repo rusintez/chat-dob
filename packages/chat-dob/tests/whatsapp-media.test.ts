@@ -7,15 +7,15 @@ import { proto, type WAMessage } from "baileys";
 import {
   MediaExpiredError,
   extractMedia,
-  mediaObjectKey,
-  mediaWorkflowId,
+  getMediaObjectKey,
+  createMediaWorkflowId,
   openMediaStream,
   resolveMediaUrl,
 } from "../src/whatsapp/media.ts";
 
-function mediaMessage(
+const createMediaMessage = (
   mediaKey: Uint8Array | null = new Uint8Array([1, 2, 3]),
-): WAMessage {
+): WAMessage => {
   return {
     key: {
       id: "m1",
@@ -33,9 +33,9 @@ function mediaMessage(
     },
     messageTimestamp: 1_700_000_000,
   };
-}
+};
 
-function stubFetch(makeResponse: () => Response): () => void {
+const stubFetch = (makeResponse: () => Response): (() => void) => {
   const original = globalThis.fetch;
   globalThis.fetch = Object.assign(async () => makeResponse(), {
     preconnect: original.preconnect,
@@ -43,7 +43,7 @@ function stubFetch(makeResponse: () => Response): () => void {
   return () => {
     globalThis.fetch = original;
   };
-}
+};
 
 const job = {
   chat: "123@s.whatsapp.net",
@@ -59,7 +59,7 @@ const job = {
 
 describe("extractMedia", () => {
   it("extracts downloadable media metadata", () => {
-    expect(extractMedia(mediaMessage())).toEqual({
+    expect(extractMedia(createMediaMessage())).toEqual({
       chat: "123@s.whatsapp.net",
       messageId: "m1",
       kind: "image",
@@ -101,11 +101,11 @@ describe("extractMedia", () => {
   });
 
   it("ignores text, keyless, and location-less media", () => {
-    const text = mediaMessage();
+    const text = createMediaMessage();
     text.message = { conversation: "hi" };
     expect(extractMedia(text)).toBeNull();
 
-    const keyless = mediaMessage(null);
+    const keyless = createMediaMessage(null);
     expect(extractMedia(keyless)).toBeNull();
 
     const noLocation: WAMessage = {
@@ -127,7 +127,7 @@ describe("openMediaStream", () => {
   const cipherKey = derived.subarray(16, 48);
   const macKey = derived.subarray(48, 80);
 
-  function encrypted(plaintext: string, corrupt = false): Uint8Array {
+  const encryptBytes = (plaintext: string, corrupt = false): Uint8Array => {
     const cipher = createCipheriv("aes-256-cbc", cipherKey, iv);
     const body = Buffer.concat([cipher.update(plaintext), cipher.final()]);
     const mac = createHmac("sha256", macKey)
@@ -138,7 +138,7 @@ describe("openMediaStream", () => {
     const file = Buffer.concat([body, mac]);
     if (corrupt) file[file.length - 1] ^= 0xff;
     return new Uint8Array(file);
-  }
+  };
 
   const openJob = {
     chat: "123@s.whatsapp.net",
@@ -154,7 +154,7 @@ describe("openMediaStream", () => {
 
   it("streams and verifies decrypted media", async () => {
     const restore = stubFetch(
-      () => new Response(encrypted("hello media"), { status: 200 }),
+      () => new Response(encryptBytes("hello media"), { status: 200 }),
     );
     try {
       const stream = await openMediaStream(openJob);
@@ -167,7 +167,7 @@ describe("openMediaStream", () => {
 
   it("rejects tampered media", async () => {
     const restore = stubFetch(
-      () => new Response(encrypted("hello media", true), { status: 200 }),
+      () => new Response(encryptBytes("hello media", true), { status: 200 }),
     );
     try {
       const stream = await openMediaStream(openJob);
@@ -256,7 +256,7 @@ describe("media URLs and keys", () => {
 
   it("builds stable keys and workflow ids", async () => {
     expect(
-      mediaObjectKey({
+      getMediaObjectKey({
         ...job,
         chat: "1203@g.us",
         messageId: "ABC",
@@ -266,7 +266,7 @@ describe("media URLs and keys", () => {
       }),
     ).toBe("media/1203_g.us/ABC.txt");
     expect(
-      mediaObjectKey({
+      getMediaObjectKey({
         ...job,
         chat: "1203@g.us",
         messageId: "ABC",
@@ -275,7 +275,7 @@ describe("media URLs and keys", () => {
       }),
     ).toBe("media/1203_g.us/ABC.png");
     expect(
-      mediaObjectKey({
+      getMediaObjectKey({
         ...job,
         chat: "1203@g.us",
         messageId: "ABC",
@@ -283,11 +283,11 @@ describe("media URLs and keys", () => {
         fileName: null,
       }),
     ).toBe("media/1203_g.us/ABC");
-    const first = await mediaWorkflowId({
+    const first = await createMediaWorkflowId({
       chat: "1203@g.us",
       messageId: "ABC",
     });
-    const second = await mediaWorkflowId({
+    const second = await createMediaWorkflowId({
       chat: "1203@g.us",
       messageId: "ABC",
     });

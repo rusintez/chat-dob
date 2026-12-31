@@ -13,7 +13,7 @@ import {
 const app = createApp();
 const TG_HEADER = { "x-chat-dob-driver": "tg" };
 
-function post(path: string, env: ReturnType<typeof createFakeEnv>) {
+const post = (path: string, env: ReturnType<typeof createFakeEnv>) => {
   return app.request(
     path,
     {
@@ -23,7 +23,7 @@ function post(path: string, env: ReturnType<typeof createFakeEnv>) {
     },
     env,
   );
-}
+};
 
 describe("driver-scoped api routes", () => {
   it("routes /api/whatsapp and /api/telegram by path", async () => {

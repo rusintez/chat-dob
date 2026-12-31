@@ -28,11 +28,13 @@ export type IBridgeMessageInput = {
 
 type IBridgeAttachmentType = Attachment["type"];
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+const isRecord = (value: unknown): value is Record<string, unknown> => {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+};
 
-function attachmentTypeForKind(kind: string): IBridgeAttachmentType | null {
+const getAttachmentTypeForKind = (
+  kind: string,
+): IBridgeAttachmentType | null => {
   switch (kind) {
     case "image":
     case "sticker":
@@ -47,16 +49,16 @@ function attachmentTypeForKind(kind: string): IBridgeAttachmentType | null {
     default:
       return null;
   }
-}
+};
 
-function createBridgeAttachment({
+const createBridgeAttachment = ({
   payload,
   client,
 }: {
   readonly payload: IWebhookEventPayload;
   readonly client: IBridgeClient;
-}): Attachment | null {
-  const type = attachmentTypeForKind(payload.kind);
+}): Attachment | null => {
+  const type = getAttachmentTypeForKind(payload.kind);
   if (!type) return null;
   return {
     type,
@@ -71,15 +73,17 @@ function createBridgeAttachment({
       return response.arrayBuffer();
     },
   };
-}
+};
 
-export function formatBridgePayloadText(payload: IWebhookEventPayload): string {
+export const formatBridgePayloadText = (
+  payload: IWebhookEventPayload,
+): string => {
   if (payload.kind === "text") return payload.body;
   if (payload.body.trim().length > 0) return payload.body;
   return `[${payload.kind}]`;
-}
+};
 
-function createBridgeAuthor(payload: IWebhookEventPayload): Author {
+const createBridgeAuthor = (payload: IWebhookEventPayload): Author => {
   const isEcho = payload.sentByBridge === true;
   const fallback = isEcho ? "bridge" : payload.fromMe ? "me" : "unknown";
   const userId = payload.sender ?? fallback;
@@ -90,13 +94,13 @@ function createBridgeAuthor(payload: IWebhookEventPayload): Author {
     isMe: isEcho,
     isBot: isEcho,
   };
-}
+};
 
-export function createBridgeMessage({
+export const createBridgeMessage = ({
   payload,
   threadId,
   client,
-}: IBridgeMessageInput): Message<unknown> {
+}: IBridgeMessageInput): Message<unknown> => {
   const text = formatBridgePayloadText(payload);
   const attachment =
     payload.kind === "text"
@@ -113,9 +117,9 @@ export function createBridgeMessage({
     metadata: { dateSent: new Date(payload.ts * 1000), edited: false },
     attachments: attachment ? [attachment] : [],
   });
-}
+};
 
-export function createBridgeMessageFromRow({
+export const createBridgeMessageFromRow = ({
   row,
   threadId,
   client,
@@ -123,14 +127,14 @@ export function createBridgeMessageFromRow({
   readonly row: IBridgeMessageRow;
   readonly threadId: string;
   readonly client: IBridgeClient;
-}): Message<unknown> {
+}): Message<unknown> => {
   const rawRecord: unknown = row;
   const sentByBridge = isRecord(rawRecord) && rawRecord.sentByBridge === true;
   const payload: IWebhookEventPayload = { ...row, sentByBridge };
   return createBridgeMessage({ payload, threadId, client });
-}
+};
 
-export function parseBridgeRawMessage({
+export const parseBridgeRawMessage = ({
   raw,
   threadId,
   client,
@@ -138,15 +142,15 @@ export function parseBridgeRawMessage({
   readonly raw: unknown;
   readonly threadId: string;
   readonly client: IBridgeClient;
-}): Message<unknown> {
+}): Message<unknown> => {
   const payload = parseMessagePayload(isRecord(raw) ? raw.payload : raw);
   if (!payload) {
     throw new BridgeValidationError("invalid raw bridge message payload");
   }
   return createBridgeMessage({ payload, threadId, client });
-}
+};
 
-function assertNoOutboundFiles(message: unknown): void {
+const assertNoOutboundFiles = (message: unknown): void => {
   if (!isRecord(message)) return;
   const files = message.files;
   if (Array.isArray(files) && files.length > 0) {
@@ -156,11 +160,11 @@ function assertNoOutboundFiles(message: unknown): void {
   if (Array.isArray(attachments) && attachments.length > 0) {
     throw new BridgeUnsupportedError("attachment uploads");
   }
-}
+};
 
-export function renderBridgePostableMessage(
+export const renderBridgePostableMessage = (
   message: AdapterPostableMessage,
-): string {
+): string => {
   if (typeof message === "string") return message;
   if (!isRecord(message)) {
     throw new BridgeUnsupportedError("card messages");
@@ -172,8 +176,8 @@ export function renderBridgePostableMessage(
     return stringifyMarkdown(message.ast as unknown as FormattedContent);
   }
   throw new BridgeUnsupportedError("card messages");
-}
+};
 
-export function renderBridgeEmoji(emoji: EmojiValue | string): string {
+export const renderBridgeEmoji = (emoji: EmojiValue | string): string => {
   return typeof emoji === "string" ? emoji : emoji.toString();
-}
+};

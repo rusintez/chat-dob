@@ -108,21 +108,21 @@ export type IEmojiField =
   | { readonly ok: true; readonly value: string | null }
   | { readonly ok: false };
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+const isRecord = (value: unknown): value is Record<string, unknown> => {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+};
 
-function readIdentifier(value: unknown): string | null {
+const readIdentifier = (value: unknown): string | null => {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : null;
-}
+};
 
-function readText(value: unknown): string | null {
+const readText = (value: unknown): string | null => {
   return typeof value === "string" && value.trim().length > 0 ? value : null;
-}
+};
 
-export function parseQueryLimit({
+export const parseQueryLimit = ({
   raw,
   fallback,
   max,
@@ -130,36 +130,36 @@ export function parseQueryLimit({
   readonly raw: string | undefined;
   readonly fallback: number;
   readonly max: number;
-}): number {
+}): number => {
   if (raw === undefined || raw.trim() === "") return fallback;
   const parsed = Number(raw);
   if (!Number.isFinite(parsed)) return fallback;
   return Math.min(max, Math.max(1, Math.floor(parsed)));
-}
+};
 
-export function parseSinceQuery(raw: string | undefined): number {
+export const parseSinceQuery = (raw: string | undefined): number => {
   if (raw === undefined || raw.trim() === "") return 0;
   const parsed = Number(raw);
   if (!Number.isFinite(parsed)) return 0;
   return Math.max(0, Math.floor(parsed));
-}
+};
 
-export function parseKindsQuery(
+export const parseKindsQuery = (
   raw: string | undefined,
-): readonly string[] | undefined {
+): readonly string[] | undefined => {
   if (raw === undefined || raw.trim() === "") return undefined;
   const kinds = raw
     .split(",")
     .map((item) => item.trim())
     .filter((item) => item.length > 0);
   return kinds.length > 0 ? kinds : undefined;
-}
+};
 
-export function parseChatQuery(raw: string | undefined): string | null {
+export const parseChatQuery = (raw: string | undefined): string | null => {
   return raw === undefined ? null : readIdentifier(raw);
-}
+};
 
-export function parseJsonText(text: string): IJsonParse {
+export const parseJsonText = (text: string): IJsonParse => {
   if (text.trim() === "") return { ok: false };
   try {
     const value: unknown = JSON.parse(text);
@@ -167,52 +167,52 @@ export function parseJsonText(text: string): IJsonParse {
   } catch {
     return { ok: false };
   }
-}
+};
 
-export function parseSendInput(body: unknown): ISendInput | null {
+export const parseSendInput = (body: unknown): ISendInput | null => {
   if (!isRecord(body)) return null;
   const to = readIdentifier(body.to);
   const text = readText(body.text);
   if (!to || !text) return null;
   return { to, text };
-}
+};
 
-export function parseEditInput(body: unknown): IEditInput | null {
+export const parseEditInput = (body: unknown): IEditInput | null => {
   if (!isRecord(body)) return null;
   const to = readIdentifier(body.to);
   const id = readIdentifier(body.id);
   const text = readText(body.text);
   if (!to || !id || !text) return null;
   return { to, id, text };
-}
+};
 
-export function parseDeleteInput(body: unknown): IDeleteInput | null {
+export const parseDeleteInput = (body: unknown): IDeleteInput | null => {
   if (!isRecord(body)) return null;
   const to = readIdentifier(body.to);
   const id = readIdentifier(body.id);
   if (!to || !id) return null;
   return { to, id };
-}
+};
 
-function readEmojiField(body: Record<string, unknown>): IEmojiField {
+const readEmojiField = (body: Record<string, unknown>): IEmojiField => {
   if (!("emoji" in body)) return { ok: false };
   const raw = body.emoji;
   if (raw === null) return { ok: true, value: null };
   if (typeof raw !== "string") return { ok: false };
   const empty = raw.trim().length === 0;
   return { ok: true, value: empty ? null : raw };
-}
+};
 
-export function parseReactInput(body: unknown): IReactInput | null {
+export const parseReactInput = (body: unknown): IReactInput | null => {
   if (!isRecord(body)) return null;
   const to = readIdentifier(body.to);
   const id = readIdentifier(body.id);
   const emoji = readEmojiField(body);
   if (!to || !id || !emoji.ok) return null;
   return { to, id, emoji: emoji.value };
-}
+};
 
-export function parseReadInput(body: unknown): IReadInput | null {
+export const parseReadInput = (body: unknown): IReadInput | null => {
   if (!isRecord(body)) return null;
   const to = readIdentifier(body.to);
   if (!to) return null;
@@ -221,73 +221,73 @@ export function parseReadInput(body: unknown): IReadInput | null {
   }
   const id = readIdentifier(body.id);
   return id ? { to, id } : null;
-}
+};
 
-export function parseTypingInput(body: unknown): ITypingInput | null {
+export const parseTypingInput = (body: unknown): ITypingInput | null => {
   if (!isRecord(body)) return null;
   const to = readIdentifier(body.to);
   if (!to || typeof body.on !== "boolean") return null;
   return { to, on: body.on };
-}
+};
 
-export function parseIdInput(body: unknown): IIdInput | null {
+export const parseIdInput = (body: unknown): IIdInput | null => {
   if (!isRecord(body)) return null;
   const id = readIdentifier(body.id);
   return id ? { id } : null;
-}
+};
 
-export function parsePhoneInput(body: unknown): IPhoneInput | null {
+export const parsePhoneInput = (body: unknown): IPhoneInput | null => {
   if (!isRecord(body)) return null;
   const phone = readIdentifier(body.phone);
   return phone ? { phone } : null;
-}
+};
 
-export function parseCodeInput(body: unknown): ICodeInput | null {
+export const parseCodeInput = (body: unknown): ICodeInput | null => {
   if (!isRecord(body)) return null;
   const code = readIdentifier(body.code);
   return code ? { code } : null;
-}
+};
 
-export function parsePasswordInput(body: unknown): IPasswordInput | null {
+export const parsePasswordInput = (body: unknown): IPasswordInput | null => {
   if (!isRecord(body)) return null;
   const password = body.password;
   if (typeof password !== "string" || password.length === 0) return null;
   return { password };
-}
+};
 
-function readRequiredString(value: unknown): string | null {
+const readRequiredString = (value: unknown): string | null => {
   return typeof value === "string" && value.trim().length > 0
     ? value.trim()
     : null;
-}
+};
 
-function readOptionalString(value: unknown): string | undefined {
+const readOptionalString = (value: unknown): string | undefined => {
   const text = readRequiredString(value);
   return text === null ? undefined : text;
-}
+};
 
-export function parseSessionInput(body: unknown): ISessionInput | null {
+export const parseSessionInput = (body: unknown): ISessionInput | null => {
   if (!isRecord(body)) return null;
   const session = readRequiredString(body.session);
   return session ? { session } : null;
-}
+};
 
-export function parseGroupInput(body: unknown): IGroupInput | null {
+export const parseGroupInput = (body: unknown): IGroupInput | null => {
   if (!isRecord(body)) return null;
   const title = readRequiredString(body.title);
   if (!title || title.length > 128) return null;
   const description = readOptionalString(body.description);
   return description === undefined ? { title } : { title, description };
-}
+};
 
-function readMediaSendKind(value: unknown): IMediaSendKind | null {
+const readMediaSendKind = (value: unknown): IMediaSendKind | null => {
   if (typeof value !== "string") return null;
   return MEDIA_SEND_KINDS.has(value as IMediaSendKind)
     ? (value as IMediaSendKind)
     : null;
-}
+};
 
-export function parseSendMediaInput(body: unknown): ISendMediaInput | null {
+export const parseSendMediaInput = (body: unknown): ISendMediaInput | null => {
   if (!isRecord(body)) return null;
   const to = readIdentifier(body.to);
   const kind = readMediaSendKind(body.kind);
@@ -304,9 +304,9 @@ export function parseSendMediaInput(body: unknown): ISendMediaInput | null {
     ...(mime === undefined ? {} : { mime }),
     ...(caption === undefined ? {} : { caption }),
   };
-}
+};
 
-function readWebhookUrl(value: unknown): string | null {
+const readWebhookUrl = (value: unknown): string | null => {
   const raw = readIdentifier(value);
   if (!raw) return null;
   try {
@@ -318,9 +318,11 @@ function readWebhookUrl(value: unknown): string | null {
   } catch {
     return null;
   }
-}
+};
 
-function readKindsField(value: unknown): readonly string[] | undefined | null {
+const readKindsField = (
+  value: unknown,
+): readonly string[] | undefined | null => {
   if (value === undefined || value === null) return undefined;
   if (!Array.isArray(value)) return null;
   const kinds: string[] = [];
@@ -330,9 +332,9 @@ function readKindsField(value: unknown): readonly string[] | undefined | null {
     kinds.push(kind);
   }
   return kinds;
-}
+};
 
-export function parseWebhookInput(body: unknown): IWebhookInput | null {
+export const parseWebhookInput = (body: unknown): IWebhookInput | null => {
   if (!isRecord(body)) return null;
   const url = readWebhookUrl(body.url);
   const secret = readText(body.secret);
@@ -341,32 +343,32 @@ export function parseWebhookInput(body: unknown): IWebhookInput | null {
   if (kinds === null) return null;
   if (kinds === undefined) return { url, secret };
   return { url, secret, kinds };
-}
+};
 
-export function parseMediaFileQuery({
+export const parseMediaFileQuery = ({
   chat,
   id,
 }: {
   readonly chat: string | undefined;
   readonly id: string | undefined;
-}): IMediaFileQuery | null {
+}): IMediaFileQuery | null => {
   const chatId = readIdentifier(chat);
   const messageId = readIdentifier(id);
   if (!chatId || !messageId) return null;
   return { chat: chatId, id: messageId };
-}
+};
 
-function readLimitRecord(value: unknown): Record<string, unknown> | null {
+const readLimitRecord = (value: unknown): Record<string, unknown> | null => {
   if (value === null) return {};
   return isRecord(value) ? value : null;
-}
+};
 
-function clampDrainLimit(value: unknown): number | null {
+const clampDrainLimit = (value: unknown): number | null => {
   if (typeof value !== "number" || !Number.isFinite(value)) return null;
   return Math.min(MAX_DRAIN_LIMIT, Math.max(1, Math.floor(value)));
-}
+};
 
-export function parseLimitBody(text: string): ILimitBody {
+export const parseLimitBody = (text: string): ILimitBody => {
   if (text.trim() === "") return { ok: true, limit: DEFAULT_DRAIN_LIMIT };
   const parsed = parseJsonText(text);
   if (!parsed.ok) return { ok: false };
@@ -377,4 +379,4 @@ export function parseLimitBody(text: string): ILimitBody {
   }
   const limit = clampDrainLimit(record.limit);
   return limit === null ? { ok: false } : { ok: true, limit };
-}
+};

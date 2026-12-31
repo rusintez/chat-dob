@@ -69,23 +69,25 @@ export class MediaExpiredError extends Error {
   }
 }
 
-function mediaContent(
+const findMediaContent = (
   content: proto.IMessage,
-): { readonly kind: IWaMediaKind; readonly media: IMediaContent } | null {
+): { readonly kind: IWaMediaKind; readonly media: IMediaContent } | null => {
   const type = getContentType(content);
   if (!type) return null;
   const lookup = MEDIA_LOOKUPS[type];
   if (!lookup) return null;
   const media = lookup.get(content);
   return media ? { kind: lookup.kind, media } : null;
-}
+};
 
-function keyBase64(value: Uint8Array | null | undefined): string | null {
+const encodeKeyBase64 = (
+  value: Uint8Array | null | undefined,
+): string | null => {
   if (!value || value.length === 0) return null;
   return Buffer.from(value).toString("base64");
-}
+};
 
-function sizeOf(value: unknown): number | null {
+const getSize = (value: unknown): number | null => {
   if (typeof value === "number") return Number.isFinite(value) ? value : null;
   if (typeof value === "object" && value !== null && "toNumber" in value) {
     const toNumber = value.toNumber;
@@ -95,21 +97,23 @@ function sizeOf(value: unknown): number | null {
     }
   }
   return null;
-}
+};
 
-function mediaLocation(media: IMediaContent): {
+const getMediaLocation = (
+  media: IMediaContent,
+): {
   readonly mediaKey: string;
   readonly directPath: string | null;
   readonly url: string | null;
-} | null {
-  const mediaKey = keyBase64(media.mediaKey);
+} | null => {
+  const mediaKey = encodeKeyBase64(media.mediaKey);
   const directPath = media.directPath ?? null;
   const url = media.url ?? null;
   if (!mediaKey || (!directPath && !url)) return null;
   return { mediaKey, directPath, url };
-}
+};
 
-function buildDraft({
+const buildDraft = ({
   identity,
   found,
   ts,
@@ -122,8 +126,8 @@ function buildDraft({
   };
   found: { readonly kind: IWaMediaKind; readonly media: IMediaContent };
   ts: number;
-}): IBridgeMediaDraft | null {
-  const location = mediaLocation(found.media);
+}): IBridgeMediaDraft | null => {
+  const location = getMediaLocation(found.media);
   if (!location) return null;
   return {
     ...identity,
@@ -133,22 +137,24 @@ function buildDraft({
     url: location.url,
     mime: found.media.mimetype ?? null,
     fileName: found.media.fileName ?? null,
-    size: sizeOf(found.media.fileLength),
+    size: getSize(found.media.fileLength),
     ts: ts || Math.floor(Date.now() / 1000),
   };
-}
+};
 
-function participantOf(message: WAMessage): string | null {
+const getParticipant = (message: WAMessage): string | null => {
   const participant = message.key?.participant ?? message.participant;
   return participant ? jidNormalizedUser(participant) : null;
-}
+};
 
-function messageIdentity(message: WAMessage): {
+const getMessageIdentity = (
+  message: WAMessage,
+): {
   readonly chat: string;
   readonly messageId: string;
   readonly fromMe: boolean;
   readonly participant: string | null;
-} | null {
+} | null => {
   const jid = message.key?.remoteJid;
   const id = message.key?.id;
   if (!jid || !id) return null;
@@ -156,63 +162,63 @@ function messageIdentity(message: WAMessage): {
     chat: jidNormalizedUser(jid),
     messageId: id,
     fromMe: Boolean(message.key?.fromMe),
-    participant: participantOf(message),
+    participant: getParticipant(message),
   };
-}
+};
 
 /** Extract downloadable media metadata from a Baileys message, if it has any. */
-export function extractMedia(message: WAMessage): IBridgeMediaDraft | null {
-  const identity = messageIdentity(message);
+export const extractMedia = (message: WAMessage): IBridgeMediaDraft | null => {
+  const identity = getMessageIdentity(message);
   if (!identity || !message.message) return null;
   const content = normalizeMessageContent(message.message);
   if (!content) return null;
-  const found = mediaContent(content);
+  const found = findMediaContent(content);
   if (!found) return null;
   return buildDraft({
     identity,
     found,
     ts: Number(message.messageTimestamp ?? 0),
   });
-}
+};
 
-export async function mediaWorkflowId({
+export const createMediaWorkflowId = async ({
   chat,
   messageId,
 }: {
   chat: string;
   messageId: string;
-}): Promise<string> {
+}): Promise<string> => {
   const data = new TextEncoder().encode(`${chat}:${messageId}`);
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
   const hex = Array.from(digest)
     .map((byte) => byte.toString(16).padStart(2, "0"))
     .join("");
   return `media-${hex.slice(0, 32)}`;
-}
+};
 
-function safePart(value: string): string {
+const sanitizePart = (value: string): string => {
   return value.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 100) || "unknown";
-}
+};
 
-function extensionFor(job: IBridgeMediaJob): string {
+const getExtensionFor = (job: IBridgeMediaJob): string => {
   const dot = job.fileName?.lastIndexOf(".") ?? -1;
   if (job.fileName && dot > 0) {
-    return safePart(job.fileName.slice(dot + 1).toLowerCase());
+    return sanitizePart(job.fileName.slice(dot + 1).toLowerCase());
   }
   return job.mime ? (EXT_BY_MIME[job.mime.toLowerCase()] ?? "") : "";
-}
+};
 
-export function mediaObjectKey(job: IBridgeMediaJob): string {
-  const ext = extensionFor(job);
+export const getMediaObjectKey = (job: IBridgeMediaJob): string => {
+  const ext = getExtensionFor(job);
   const suffix = ext ? `.${ext}` : "";
-  return `media/${safePart(job.chat)}/${safePart(job.messageId)}${suffix}`;
-}
+  return `media/${sanitizePart(job.chat)}/${sanitizePart(job.messageId)}${suffix}`;
+};
 
-function isWhatsAppHost(hostname: string): boolean {
+const isWhatsAppHost = (hostname: string): boolean => {
   return hostname === "whatsapp.net" || hostname.endsWith(".whatsapp.net");
-}
+};
 
-function parseTrustedUrl(value: string): URL | null {
+const parseTrustedUrl = (value: string): URL | null => {
   try {
     const url = new URL(value);
     if (
@@ -228,11 +234,11 @@ function parseTrustedUrl(value: string): URL | null {
   } catch {
     return null;
   }
-}
+};
 
-export function resolveMediaUrl(
+export const resolveMediaUrl = (
   job: Pick<IBridgeMediaJob, "directPath" | "url">,
-): URL | null {
+): URL | null => {
   if (
     job.directPath &&
     job.directPath.startsWith("/") &&
@@ -241,9 +247,9 @@ export function resolveMediaUrl(
     return new URL(`${CDN}${job.directPath}`);
   }
   return job.url ? parseTrustedUrl(job.url) : null;
-}
+};
 
-async function fetchMedia(url: URL, redirects = 0): Promise<Response> {
+const fetchMedia = async (url: URL, redirects = 0): Promise<Response> => {
   const response = await fetch(url, {
     headers: { Origin: "https://web.whatsapp.com" },
     redirect: "manual",
@@ -256,7 +262,7 @@ async function fetchMedia(url: URL, redirects = 0): Promise<Response> {
   const next = parseTrustedUrl(new URL(location, url).toString());
   if (!next) throw new Error("media redirect left WhatsApp hosts");
   return fetchMedia(next, redirects + 1);
-}
+};
 
 type IDecryptKeys = {
   readonly iv: Uint8Array;
@@ -264,20 +270,20 @@ type IDecryptKeys = {
   readonly macKey: Uint8Array;
 };
 
-function mediaInfoOf(kind: IBridgeMediaKind): string {
+const getMediaInfo = (kind: IBridgeMediaKind): string => {
   const info = MEDIA_INFO[kind];
   if (!info) throw new Error(`unsupported media kind: ${kind}`);
   return info;
-}
+};
 
-async function keysOf(
+const deriveMediaKeys = async (
   mediaKey: Uint8Array,
   kind: IBridgeMediaKind,
-): Promise<IDecryptKeys> {
+): Promise<IDecryptKeys> => {
   const base = await crypto.subtle.importKey("raw", mediaKey, "HKDF", false, [
     "deriveBits",
   ]);
-  const info = new TextEncoder().encode(mediaInfoOf(kind));
+  const info = new TextEncoder().encode(getMediaInfo(kind));
   const bits = new Uint8Array(
     await crypto.subtle.deriveBits(
       { name: "HKDF", hash: "SHA-256", salt: new Uint8Array(32), info },
@@ -290,14 +296,14 @@ async function keysOf(
     cipherKey: bits.slice(16, 48),
     macKey: bits.slice(48, 80),
   };
-}
+};
 
-function concatBytes(a: Uint8Array, b: Uint8Array): Uint8Array {
+const concatBytes = (a: Uint8Array, b: Uint8Array): Uint8Array => {
   const out = new Uint8Array(a.length + b.length);
   out.set(a);
   out.set(b, a.length);
   return out;
-}
+};
 
 type IDecryptState = {
   readonly hmac: ReturnType<typeof createHmac>;
@@ -305,21 +311,21 @@ type IDecryptState = {
   pending: Uint8Array;
 };
 
-function createDecryptState(keys: IDecryptKeys): IDecryptState {
+const createDecryptState = (keys: IDecryptKeys): IDecryptState => {
   return {
     hmac: createHmac("sha256", keys.macKey).update(keys.iv),
     decipher: createDecipheriv("aes-256-cbc", keys.cipherKey, keys.iv),
     pending: new Uint8Array(0),
   };
-}
+};
 
-function feedDecrypt({
+const feedDecrypt = ({
   state,
   chunk,
 }: {
   state: IDecryptState;
   chunk: Uint8Array;
-}): Uint8Array | null {
+}): Uint8Array | null => {
   const combined = concatBytes(state.pending, chunk);
   if (combined.length <= MAC_LENGTH) {
     state.pending = combined;
@@ -330,9 +336,9 @@ function feedDecrypt({
   state.hmac.update(bodyPart);
   const out = state.decipher.update(bodyPart);
   return out.length ? new Uint8Array(out) : null;
-}
+};
 
-function finishDecrypt(state: IDecryptState): Uint8Array | null {
+const finishDecrypt = (state: IDecryptState): Uint8Array | null => {
   if (state.pending.length !== MAC_LENGTH) {
     throw new Error("media file too short");
   }
@@ -342,9 +348,9 @@ function finishDecrypt(state: IDecryptState): Uint8Array | null {
   }
   const tail = state.decipher.final();
   return tail.length ? new Uint8Array(tail) : null;
-}
+};
 
-function decryptStream({
+const decryptStream = ({
   body,
   keys,
   maxBytes,
@@ -352,7 +358,7 @@ function decryptStream({
   body: ReadableStream<Uint8Array>;
   keys: IDecryptKeys;
   maxBytes: number;
-}): ReadableStream<Uint8Array> {
+}): ReadableStream<Uint8Array> => {
   const state = createDecryptState(keys);
   let total = 0;
   return body.pipeThrough(
@@ -376,20 +382,20 @@ function decryptStream({
       },
     }),
   );
-}
+};
 
 /**
  * Open a streaming, MAC-verified decrypted media response. Throws
  * MediaExpiredError when WhatsApp's CDN no longer has the file and the phone
  * must be asked to re-upload it.
  */
-export async function openMediaStream(
+export const openMediaStream = async (
   job: IBridgeMediaJob,
-): Promise<ReadableStream<Uint8Array>> {
+): Promise<ReadableStream<Uint8Array>> => {
   const url = resolveMediaUrl(job);
   if (!url) throw new Error("no trusted media URL");
   const response = await fetchMedia(url);
-  if (expiredStatus(response.status)) {
+  if (isExpiredStatus(response.status)) {
     throw new MediaExpiredError(response.status);
   }
   if (!response.ok) {
@@ -400,14 +406,17 @@ export async function openMediaStream(
   if (declared > MAX_MEDIA_BYTES + MAC_LENGTH) {
     throw new Error(`media too large (${declared} bytes)`);
   }
-  const keys = await keysOf(Buffer.from(job.mediaKey, "base64"), job.kind);
+  const keys = await deriveMediaKeys(
+    Buffer.from(job.mediaKey, "base64"),
+    job.kind,
+  );
   return decryptStream({
     body: response.body,
     keys,
     maxBytes: MAX_MEDIA_BYTES + MAC_LENGTH,
   });
-}
+};
 
-function expiredStatus(status: number): boolean {
+const isExpiredStatus = (status: number): boolean => {
   return status === 403 || status === 404 || status === 410;
-}
+};

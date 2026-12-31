@@ -39,9 +39,9 @@ const STATUS: IBridgeStatus = {
   events: [],
 };
 
-function createFakeClient(
+const createFakeClient = (
   overrides: Partial<IBridgeClient> = {},
-): IBridgeClient {
+): IBridgeClient => {
   return {
     status: async () => STATUS,
     start: async () => STATUS,
@@ -75,11 +75,11 @@ function createFakeClient(
     unsubscribe: async () => ({ ok: true }),
     ...overrides,
   };
-}
+};
 
-function createMessageEvent(
+const createMessageEvent = (
   overrides: Partial<IWebhookEventPayload> = {},
-): IBridgeEventRow {
+): IBridgeEventRow => {
   const payload: IWebhookEventPayload = {
     id: "m1",
     chat: "c1",
@@ -100,7 +100,7 @@ function createMessageEvent(
     summary: "message: hello",
     payload,
   };
-}
+};
 
 describe("createBridgeHarness", () => {
   it("skips echoes without calling the model", async () => {

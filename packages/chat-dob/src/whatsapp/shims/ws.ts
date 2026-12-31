@@ -30,9 +30,9 @@ type IUpgradeResponse = Response & {
 let lastFrameAt = 0;
 
 /** Timestamp of the most recent inbound WebSocket message, for the DO watchdog. */
-export function getLastFrameAt(): number {
+export const getLastFrameAt = (): number => {
   return lastFrameAt;
-}
+};
 
 export default class WebSocket extends EventEmitter {
   static readonly CONNECTING = 0;

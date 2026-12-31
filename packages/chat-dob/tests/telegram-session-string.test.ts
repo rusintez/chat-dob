@@ -2,11 +2,11 @@ import { describe, expect, it } from "bun:test";
 
 import { parseGramjsSessionString } from "../src/telegram/session-string.ts";
 
-function makeKey(): Uint8Array {
+const createKey = (): Uint8Array => {
   return Uint8Array.from({ length: 256 }, (_, index) => index % 256);
-}
+};
 
-function encodePrefixed({
+const encodePrefixed = ({
   dcId,
   ip,
   port,
@@ -16,7 +16,7 @@ function encodePrefixed({
   ip: string;
   port: number;
   key: Uint8Array;
-}): string {
+}): string => {
   const ipBytes = new TextEncoder().encode(ip);
   const bytes = new Uint8Array(1 + 2 + ipBytes.length + 2 + key.length);
   bytes[0] = dcId;
@@ -28,9 +28,9 @@ function encodePrefixed({
   bytes[portOffset + 1] = port & 0xff;
   bytes.set(key, portOffset + 2);
   return `1${Buffer.from(bytes).toString("base64")}`;
-}
+};
 
-function encodeTelethon({
+const encodeTelethon = ({
   dcId,
   ip,
   port,
@@ -40,7 +40,7 @@ function encodeTelethon({
   ip: string;
   port: number;
   key: Uint8Array;
-}): string {
+}): string => {
   const octets = ip.split(".").map(Number);
   const bytes = new Uint8Array(1 + 4 + 2 + key.length);
   bytes[0] = dcId;
@@ -49,11 +49,11 @@ function encodeTelethon({
   bytes[6] = port & 0xff;
   bytes.set(key, 7);
   return `1${Buffer.from(bytes).toString("base64")}`;
-}
+};
 
 describe("parseGramjsSessionString", () => {
   it("parses the length-prefixed GramJS format", () => {
-    const key = makeKey();
+    const key = createKey();
     const encoded = encodePrefixed({
       dcId: 5,
       ip: "149.154.171.5",
@@ -68,7 +68,7 @@ describe("parseGramjsSessionString", () => {
   });
 
   it("parses Telethon-style 4-byte IPv4 sessions", () => {
-    const key = makeKey();
+    const key = createKey();
     const encoded = encodeTelethon({
       dcId: 2,
       ip: "149.154.167.51",
@@ -98,7 +98,7 @@ describe("parseGramjsSessionString", () => {
       dcId: 9,
       ip: "149.154.167.51",
       port: 443,
-      key: makeKey(),
+      key: createKey(),
     });
     expect(() => parseGramjsSessionString(badDc)).toThrow("DC 9");
   });

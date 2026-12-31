@@ -4,21 +4,21 @@ export {
   decideWatchdog,
   describeError,
   parsePositiveInt,
-  retryDelayMs,
-  statusCodeOf,
+  getRetryDelayMs,
+  getStatusCode,
   type ICloseAction,
 } from "./connection-policy.ts";
 export {
   extractChatNames,
-  toEventDrafts,
+  mapEventDrafts,
   type IChatName,
   type IOutboundLookup,
 } from "./event-format.ts";
 export {
   MediaExpiredError,
   extractMedia,
-  mediaObjectKey,
-  mediaWorkflowId,
+  getMediaObjectKey,
+  createMediaWorkflowId,
   openMediaStream,
   resolveMediaUrl,
 } from "./media.ts";
@@ -28,8 +28,8 @@ export {
 } from "./media-workflow.ts";
 export {
   describeMessage,
-  toMessageRow,
-  toMessageRows,
+  mapMessageRow,
+  mapMessageRows,
 } from "./message-format.ts";
 export { renderQrSvg } from "./qr.ts";
 export { isOwnTarget } from "./outbound-target.ts";

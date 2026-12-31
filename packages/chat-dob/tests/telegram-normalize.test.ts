@@ -10,7 +10,7 @@ import {
   buildTgServiceEvent,
   formatTgChatId,
   formatTgMediaSummary,
-  mediaKindFromType,
+  getMediaKindFromType,
   normalizeServiceAction,
   normalizeTgMediaDraft,
   normalizeTgMessage,
@@ -100,11 +100,11 @@ describe("telegram message normalization", () => {
   });
 
   it("maps media kinds and labels", () => {
-    expect(mediaKindFromType("photo")).toBe("image");
-    expect(mediaKindFromType("voice")).toBe("voice");
-    expect(mediaKindFromType("sticker")).toBe("sticker");
-    expect(mediaKindFromType("webpage")).toBe("other");
-    expect(mediaKindFromType("unknown")).toBe("other");
+    expect(getMediaKindFromType("photo")).toBe("image");
+    expect(getMediaKindFromType("voice")).toBe("voice");
+    expect(getMediaKindFromType("sticker")).toBe("sticker");
+    expect(getMediaKindFromType("webpage")).toBe("other");
+    expect(getMediaKindFromType("unknown")).toBe("other");
     expect(
       formatTgMediaSummary({ kind: "video", durationSec: 12, isRound: true }),
     ).toBe("[video note 12s]");

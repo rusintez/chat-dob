@@ -6,7 +6,7 @@ export {
 export { parseBridgeWebhookBatch } from "./batch.ts";
 export { BridgeValidationError } from "./errors.ts";
 export {
-  channelIdFromBridgeThreadId,
+  getChannelIdFromBridgeThreadId,
   decodeBridgeThreadId,
   encodeBridgeThreadId,
   type IBridgeDriver,

@@ -31,9 +31,9 @@ const STATUS: IBridgeStatus = {
   events: [],
 };
 
-function createFakeClient(
+const createFakeClient = (
   overrides: Partial<IBridgeClient> = {},
-): IBridgeClient {
+): IBridgeClient => {
   return {
     status: async () => STATUS,
     start: async () => STATUS,
@@ -67,7 +67,7 @@ function createFakeClient(
     unsubscribe: async () => ({ ok: true }),
     ...overrides,
   };
-}
+};
 
 describe("createBridgeInbox", () => {
   it("polls from the persisted cursor and advances only on ack", async () => {

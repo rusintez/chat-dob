@@ -1,8 +1,8 @@
-function isRecord(value: unknown): value is Record<string, unknown> {
+const isRecord = (value: unknown): value is Record<string, unknown> => {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+};
 
-function collectText(content: unknown, parts: string[]): void {
+const collectText = (content: unknown, parts: string[]): void => {
   if (!Array.isArray(content)) return;
   for (const item of content) {
     if (
@@ -13,12 +13,12 @@ function collectText(content: unknown, parts: string[]): void {
       parts.push(item.text);
     }
   }
-}
+};
 
 /** Extract assistant text content from a transcript entry's model messages. */
-export function extractAssistantText(
+export const extractAssistantText = (
   model: readonly unknown[] | undefined,
-): string {
+): string => {
   if (!model) return "";
   const parts: string[] = [];
   for (const message of model) {
@@ -26,4 +26,4 @@ export function extractAssistantText(
     collectText(message.content, parts);
   }
   return parts.join("\n").trim();
-}
+};

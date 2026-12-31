@@ -141,7 +141,7 @@ Environment variables read by core use the `BRIDGE_*` prefix and are parsed via
   validated; all errors return `{ error }` JSON with a correct status. Both
   `WaBridge` and `TgBridge` run side by side and each is a first-class API:
   `/api/whatsapp/*` and `/api/telegram/*` (registered for every driver from one
-  route table; `driverChoiceOfRoute` maps the path segment). Path selection
+  route table; `getDriverChoiceOfRoute` maps the path segment). Path selection
   wins over header/query. The legacy flat routes resolve the driver from the
   `x-chat-dob-driver` header (`BRIDGE_DRIVER_HEADER`), `?driver=` query, or
   `BRIDGE_DRIVER` default; an unknown selector returns 400 `{ error: "invalid

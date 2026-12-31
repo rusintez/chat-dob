@@ -17,7 +17,7 @@ import {
   createBridgeChatAdapter,
 } from "../src/chat-sdk/adapter.ts";
 
-function createStatus(capabilities: IBridgeCapabilities): IBridgeStatus {
+const createStatus = (capabilities: IBridgeCapabilities): IBridgeStatus => {
   return {
     driver: "wa",
     running: true,
@@ -43,7 +43,7 @@ function createStatus(capabilities: IBridgeCapabilities): IBridgeStatus {
     capabilities,
     events: [],
   };
-}
+};
 
 const ALL_CAPABILITIES: IBridgeCapabilities = {
   edit: true,
@@ -55,9 +55,9 @@ const ALL_CAPABILITIES: IBridgeCapabilities = {
   history: true,
 };
 
-function createFakeClient(
+const createFakeClient = (
   overrides: Partial<IBridgeClient> = {},
-): IBridgeClient {
+): IBridgeClient => {
   const status = createStatus(ALL_CAPABILITIES);
   return {
     status: async () => status,
@@ -92,7 +92,7 @@ function createFakeClient(
     unsubscribe: async () => ({ ok: true }),
     ...overrides,
   };
-}
+};
 
 type IProcessedMessage = {
   readonly threadId: string;
@@ -100,10 +100,10 @@ type IProcessedMessage = {
   readonly options: unknown;
 };
 
-function createFakeChat(): {
+const createFakeChat = (): {
   readonly chat: ChatInstance;
   readonly processed: IProcessedMessage[];
-} {
+} => {
   const processed: IProcessedMessage[] = [];
   const chat = {
     processMessage: async (
@@ -117,11 +117,11 @@ function createFakeChat(): {
     },
   };
   return { chat: chat as unknown as ChatInstance, processed };
-}
+};
 
-function createMessageEvent(
+const createMessageEvent = (
   overrides: Partial<IWebhookEventPayload> = {},
-): IBridgeEventRow {
+): IBridgeEventRow => {
   const payload: IWebhookEventPayload = {
     id: "m1",
     chat: "123@s.whatsapp.net",
@@ -142,7 +142,7 @@ function createMessageEvent(
     summary: "message: hello",
     payload,
   };
-}
+};
 
 const THREAD_ID = "wa:default:MTIzQHMud2hhdHNhcHAubmV0";
 

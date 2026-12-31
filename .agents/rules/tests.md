@@ -31,6 +31,8 @@ describe("clampLimit", () => {
 ```
 
 - Prefer behavior over implementation: assert on exported functions.
+- Module-scope helpers follow the same naming rules as source: verb-first
+  (`createFakeClient`, `createMessage`) and `const` arrows.
 - Use `toEqual` for objects/unions and `toBe` for primitives.
 - SQL tests use the in-memory fake in `tests/fake-sql.ts`. Do not require
   workerd's SQLite in unit tests. Keep the fake in sync with the subset of
