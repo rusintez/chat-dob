@@ -7,6 +7,7 @@ import { Hono, type Context, type MiddlewareHandler } from "hono";
 
 import { createAuthMiddleware } from "./auth.ts";
 import {
+  driverChoiceOfRoute,
   driverOf,
   getStub,
   getTgStub,
@@ -58,6 +59,18 @@ function resolveDriver(c: IContext): IBridgeDriverChoice | null {
   const raw = c.req.header(BRIDGE_DRIVER_HEADER) ?? c.req.query("driver");
   if (raw === undefined || raw.trim() === "") return driverOf(c.env);
   return parseDriverChoice(raw);
+}
+
+type IPathDriver =
+  | { readonly kind: "none" }
+  | { readonly kind: "choice"; readonly choice: IBridgeDriverChoice }
+  | { readonly kind: "unknown" };
+
+function parsePathDriver(path: string): IPathDriver {
+  if (!path.startsWith("/api/")) return { kind: "none" };
+  const name = path.slice("/api/".length).split("/")[0] ?? "";
+  const choice = driverChoiceOfRoute(name);
+  return choice === null ? { kind: "unknown" } : { kind: "choice", choice };
 }
 
 function stubFor(c: IContext): IBridgeRpc {
@@ -204,6 +217,7 @@ async function mediaFileRoute(c: IContext): Promise<Response> {
     id: c.req.query("id"),
   });
   if (!query) return c.json({ error: "chat and id are required" }, 400);
+  if (c.get("driver") === "tg") return tgDownloadRoute(c, query);
   try {
     return await streamMedia(c, query);
   } catch (error) {
@@ -237,8 +251,17 @@ function svgResponse(svg: string): Response {
   });
 }
 
+async function tgQrSvg(c: IContext): Promise<Response> {
+  const stub = getTgStub(c.env);
+  if (!stub) return c.json({ error: "telegram driver not configured" }, 404);
+  const login = await stub.loginStatus();
+  if (!login.qrSvg) return c.json({ error: "no QR code available" }, 404);
+  return svgResponse(login.qrSvg);
+}
+
 async function qrSvgRoute(c: IContext): Promise<Response> {
   try {
+    if (c.get("driver") === "tg") return await tgQrSvg(c);
     const status = await stubFor(c).status();
     if (!status.qr) return c.json({ error: "no QR code available" }, 404);
     return svgResponse(renderQrSvg(status.qr));
@@ -246,6 +269,16 @@ async function qrSvgRoute(c: IContext): Promise<Response> {
     const failure = classifyRpcError(error);
     return c.json(failure.body, failure.status);
   }
+}
+
+function pairSnapshotRoute(c: IContext): Promise<Response> {
+  if (c.get("driver") === "tg") return tgRoute(c, (stub) => stub.loginStatus());
+  return respondWithRpc(c, () => stubFor(c).status());
+}
+
+function pairStartRoute(c: IContext): Promise<Response> {
+  if (c.get("driver") === "tg") return tgRoute(c, (stub) => stub.loginQr());
+  return respondWithRpc(c, () => stubFor(c).start());
 }
 
 async function tgRoute(
@@ -321,14 +354,12 @@ function decodeBase64(value: string): Uint8Array {
   return Uint8Array.from(atob(value), (char) => char.charCodeAt(0));
 }
 
-async function tgMediaRoute(c: IContext): Promise<Response> {
+async function tgDownloadRoute(
+  c: IContext,
+  query: IMediaFileQuery,
+): Promise<Response> {
   const stub = getTgStub(c.env);
   if (!stub) return c.json({ error: "telegram driver not configured" }, 404);
-  const query = parseMediaFileQuery({
-    chat: c.req.query("chat"),
-    id: c.req.query("id"),
-  });
-  if (!query) return c.json({ error: "chat and id are required" }, 400);
   try {
     const media = await stub.downloadMedia(query);
     const bytes = decodeBase64(media.data);
@@ -344,6 +375,15 @@ async function tgMediaRoute(c: IContext): Promise<Response> {
   }
 }
 
+async function tgMediaRoute(c: IContext): Promise<Response> {
+  const query = parseMediaFileQuery({
+    chat: c.req.query("chat"),
+    id: c.req.query("id"),
+  });
+  if (!query) return c.json({ error: "chat and id are required" }, 400);
+  return tgDownloadRoute(c, query);
+}
+
 const noStoreMiddleware: MiddlewareHandler<IBridgeHonoEnv> = async (
   c,
   next,
@@ -353,57 +393,110 @@ const noStoreMiddleware: MiddlewareHandler<IBridgeHonoEnv> = async (
 };
 
 const driverMiddleware: MiddlewareHandler<IBridgeHonoEnv> = async (c, next) => {
+  const fromPath = parsePathDriver(c.req.path);
+  if (fromPath.kind === "unknown") {
+    return c.json({ error: "unknown driver" }, 404);
+  }
+  if (fromPath.kind === "choice") {
+    c.set("driver", fromPath.choice);
+    await next();
+    return;
+  }
   const driver = resolveDriver(c);
   if (driver === null) return c.json({ error: "invalid driver" }, 400);
   c.set("driver", driver);
   await next();
 };
 
+type IBridgeApp = Hono<IBridgeHonoEnv>;
+
+function registerPages(app: IBridgeApp): void {
+  app.get("/", (c) => c.html(renderStatusPage()));
+  app.get("/log", (c) => c.html(renderLogPage()));
+  app.get("/qr", (c) => c.html(renderQrPage()));
+}
+
+function registerControlRoutes(app: IBridgeApp, prefix: string): void {
+  app.get(`${prefix}/qr.svg`, (c) => qrSvgRoute(c));
+  app.get(`${prefix}/status`, (c) =>
+    respondWithRpc(c, () => stubFor(c).status()),
+  );
+  app.post(`${prefix}/start`, (c) =>
+    respondWithRpc(c, () => stubFor(c).start()),
+  );
+  app.post(`${prefix}/stop`, (c) => respondWithRpc(c, () => stubFor(c).stop()));
+  app.post(`${prefix}/logout`, (c) =>
+    respondWithRpc(c, () => stubFor(c).logout()),
+  );
+  app.post(`${prefix}/signout`, (c) =>
+    respondWithRpc(c, () => stubFor(c).logout()),
+  );
+  app.get(`${prefix}/pair`, (c) => pairSnapshotRoute(c));
+  app.post(`${prefix}/pair`, (c) => pairStartRoute(c));
+}
+
+function registerMessageRoutes(app: IBridgeApp, prefix: string): void {
+  app.get(`${prefix}/messages`, (c) => messagesRoute(c));
+  app.get(`${prefix}/chats`, (c) => chatsRoute(c));
+  app.get(`${prefix}/events`, (c) => eventsRoute(c));
+  app.get(`${prefix}/event-log`, (c) => eventLogRoute(c));
+  app.post(`${prefix}/send`, (c) => sendRoute(c));
+  app.post(`${prefix}/edit`, (c) => editRoute(c));
+  app.post(`${prefix}/delete`, (c) => deleteRoute(c));
+  app.post(`${prefix}/react`, (c) => reactRoute(c));
+  app.post(`${prefix}/read`, (c) => readRoute(c));
+  app.post(`${prefix}/typing`, (c) => typingRoute(c));
+}
+
+function registerMediaRoutes(app: IBridgeApp, prefix: string): void {
+  app.get(`${prefix}/media`, (c) => mediaRoute(c));
+  app.get(`${prefix}/media/stats`, (c) =>
+    respondWithRpc(c, () => stubFor(c).mediaStats()),
+  );
+  app.get(`${prefix}/media/file`, (c) => mediaFileRoute(c));
+  app.post(`${prefix}/media/drain`, (c) => drainMediaRoute(c));
+  app.post(`${prefix}/media/retry`, (c) => retryMediaRoute(c));
+  app.get(`${prefix}/webhooks`, (c) =>
+    respondWithRpc(c, () => stubFor(c).listWebhooks()),
+  );
+  app.post(`${prefix}/webhooks`, (c) => subscribeRoute(c));
+  app.post(`${prefix}/webhooks/delete`, (c) => unsubscribeRoute(c));
+}
+
+function registerBridgeRoutes(app: IBridgeApp, prefix: string): void {
+  registerControlRoutes(app, prefix);
+  registerMessageRoutes(app, prefix);
+  registerMediaRoutes(app, prefix);
+}
+
+function registerTelegramExtras(app: IBridgeApp, prefix: string): void {
+  app.get(`${prefix}/login/status`, (c) => tgLoginStatusRoute(c));
+  app.post(`${prefix}/login/qr`, (c) => tgLoginQrRoute(c));
+  app.post(`${prefix}/login/phone`, (c) => tgLoginPhoneRoute(c));
+  app.post(`${prefix}/login/code`, (c) => tgLoginCodeRoute(c));
+  app.post(`${prefix}/login/password`, (c) => tgLoginPasswordRoute(c));
+  app.post(`${prefix}/relogin`, (c) => tgReloginRoute(c));
+  app.post(`${prefix}/session/import`, (c) => tgImportSessionRoute(c));
+  app.post(`${prefix}/group`, (c) => tgCreateGroupRoute(c));
+  app.post(`${prefix}/media/send`, (c) => tgSendMediaRoute(c));
+}
+
 export function createApp() {
-  return new Hono<IBridgeHonoEnv>()
+  const app = new Hono<IBridgeHonoEnv>()
     .use("*", noStoreMiddleware)
     .use("*", createAuthMiddleware())
-    .use("*", driverMiddleware)
-    .get("/", (c) => c.html(renderStatusPage()))
-    .get("/log", (c) => c.html(renderLogPage()))
-    .get("/qr", (c) => c.html(renderQrPage()))
-    .get("/qr.svg", (c) => qrSvgRoute(c))
-    .get("/status", (c) => respondWithRpc(c, () => stubFor(c).status()))
-    .post("/start", (c) => respondWithRpc(c, () => stubFor(c).start()))
-    .post("/stop", (c) => respondWithRpc(c, () => stubFor(c).stop()))
-    .post("/logout", (c) => respondWithRpc(c, () => stubFor(c).logout()))
-    .get("/messages", (c) => messagesRoute(c))
-    .get("/chats", (c) => chatsRoute(c))
-    .get("/events", (c) => eventsRoute(c))
-    .get("/event-log", (c) => eventLogRoute(c))
-    .post("/send", (c) => sendRoute(c))
-    .post("/edit", (c) => editRoute(c))
-    .post("/delete", (c) => deleteRoute(c))
-    .post("/react", (c) => reactRoute(c))
-    .post("/read", (c) => readRoute(c))
-    .post("/typing", (c) => typingRoute(c))
-    .get("/media", (c) => mediaRoute(c))
-    .get("/media/stats", (c) =>
-      respondWithRpc(c, () => stubFor(c).mediaStats()),
-    )
-    .get("/media/file", (c) => mediaFileRoute(c))
-    .post("/media/drain", (c) => drainMediaRoute(c))
-    .post("/media/retry", (c) => retryMediaRoute(c))
-    .get("/webhooks", (c) => respondWithRpc(c, () => stubFor(c).listWebhooks()))
-    .post("/webhooks", (c) => subscribeRoute(c))
-    .post("/webhooks/delete", (c) => unsubscribeRoute(c))
-    .get("/telegram/login/status", (c) => tgLoginStatusRoute(c))
-    .post("/telegram/login/qr", (c) => tgLoginQrRoute(c))
-    .post("/telegram/login/phone", (c) => tgLoginPhoneRoute(c))
-    .post("/telegram/login/code", (c) => tgLoginCodeRoute(c))
-    .post("/telegram/login/password", (c) => tgLoginPasswordRoute(c))
-    .post("/telegram/relogin", (c) => tgReloginRoute(c))
-    .post("/telegram/session/import", (c) => tgImportSessionRoute(c))
-    .post("/telegram/group", (c) => tgCreateGroupRoute(c))
-    .post("/telegram/media/send", (c) => tgSendMediaRoute(c))
-    .get("/telegram/media", (c) => tgMediaRoute(c))
+    .use("*", driverMiddleware);
+  registerPages(app);
+  registerBridgeRoutes(app, "");
+  registerTelegramExtras(app, "/telegram");
+  app.get("/telegram/media", (c) => tgMediaRoute(c));
+  registerBridgeRoutes(app, "/api/whatsapp");
+  registerBridgeRoutes(app, "/api/telegram");
+  registerTelegramExtras(app, "/api/telegram");
+  app
     .notFound((c) => c.json({ error: "not found" }, 404))
     .onError((_error, c) => c.json({ error: "internal error" }, 500));
+  return app;
 }
 
 export type AppType = ReturnType<typeof createApp>;

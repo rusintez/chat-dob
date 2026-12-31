@@ -106,6 +106,13 @@ export function parseDriverChoice(
   return null;
 }
 
+// `/api/whatsapp/*` and `/api/telegram/*` are the canonical driver-scoped APIs.
+export function driverChoiceOfRoute(name: string): IBridgeDriverChoice | null {
+  if (name === "whatsapp") return "wa";
+  if (name === "telegram") return "tg";
+  return null;
+}
+
 export function getStub(
   env: IEnv,
   driver: IBridgeDriverChoice = driverOf(env),

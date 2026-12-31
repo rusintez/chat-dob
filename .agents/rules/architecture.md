@@ -139,11 +139,19 @@ Environment variables read by core use the `BRIDGE_*` prefix and are parsed via
 
 - `apps/bridge` routes map 1:1 to `IBridgeClient` methods. All input is
   validated; all errors return `{ error }` JSON with a correct status. Both
-  `WaBridge` and `TgBridge` can run at the same time. `BRIDGE_DRIVER=wa|tg`
-  only picks the default for generic routes; a request overrides it with the
-  `x-chat-dob-driver` header (`BRIDGE_DRIVER_HEADER`) or `?driver=` query, an
-  unknown value returns 400 `{ error: "invalid driver" }`. `/telegram/*`
-  routes always target `TgBridge` and need no selector.
+  `WaBridge` and `TgBridge` run side by side and each is a first-class API:
+  `/api/whatsapp/*` and `/api/telegram/*` (registered for every driver from one
+  route table; `driverChoiceOfRoute` maps the path segment). Path selection
+  wins over header/query. The legacy flat routes resolve the driver from the
+  `x-chat-dob-driver` header (`BRIDGE_DRIVER_HEADER`), `?driver=` query, or
+  `BRIDGE_DRIVER` default; an unknown selector returns 400 `{ error: "invalid
+  driver" }` and an unknown `/api/<name>/*` namespace returns 404
+  `{ error: "unknown driver" }`. Every driver API has `GET/POST /pair`
+  (snapshot / start pairing) and `POST /signout` (alias of `/logout`).
+  `GET /media/file` is driver-aware (WA streams R2, TG downloads on demand) and
+  `GET /qr.svg` renders the driver's QR. Telegram extras
+  (`/login/*`, `/relogin`, `/session/import`, `/group`, `/media/send`) are
+  registered under `/api/telegram` and legacy `/telegram`.
 - Auth: when `BRIDGE_TOKEN` is set, require `Authorization: Bearer <token>` on
   every route except static UI assets. Never allow `/send`, `/logout`, webhook
   management, or media reads without auth in production.

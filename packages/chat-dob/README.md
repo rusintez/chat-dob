@@ -177,8 +177,8 @@ sends a photo/document/video/audio/voice attachment (size capped by
 media. Read receipts and online presence are never sent unless
 `markRead`/`typing` is called. History is not backfilled
 (`capabilities.history` is false). `apps/bridge` exposes the same login and
-Telegram extras over `/telegram/*` whenever `TG_SYNC` is bound, independent of
-`BRIDGE_DRIVER`.
+Telegram extras over `/api/telegram/*` (legacy `/telegram/*`) whenever
+`TG_SYNC` is bound, independent of `BRIDGE_DRIVER`.
 
 Verified live (2026-12-31): GramJS/`tgcli` session import, supergroup creation,
 text send/edit/delete/react, photo + document send, media download, local

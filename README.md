@@ -134,12 +134,14 @@ Telegram (`@rusintez/chat-dob/telegram`):
   QR and phone/code/2FA login RPCs; session persisted in DO SQLite; updates
   catch-up; conservative defaults (no read receipts or presence unless called).
 - History is not mirrored; media download is bounded base64.
-- `apps/bridge` binds both drivers and can run them at the same time.
-  `BRIDGE_DRIVER` (default `wa`) only selects the driver for generic routes;
-  override per request with `?driver=tg`, the `x-chat-dob-driver: tg` header,
-  or `createBridgeClient({ baseUrl, token, driver: "tg" })`. `/telegram/*`
-  routes always target `TgBridge`; `/qr?driver=tg` and `/log?driver=tg` show
-  the matching UI. Telegram secrets are only needed for a Telegram bridge.
+- `apps/bridge` binds both drivers and can run them at the same time, each
+  with a first-class API: `/api/whatsapp/*` and `/api/telegram/*` (`pair`,
+  `signout`, `status`, messages, events, media, webhooks). The legacy flat
+  routes default to `BRIDGE_DRIVER` (`wa`) and can be pointed per request with
+  `?driver=tg`, the `x-chat-dob-driver: tg` header, or
+  `createBridgeClient({ baseUrl, token, driver: "tg" })`. `/qr?driver=tg` and
+  `/log?driver=tg` show the matching UI. Telegram secrets are only needed for
+  a Telegram bridge.
 
 ## Status and limitations
 

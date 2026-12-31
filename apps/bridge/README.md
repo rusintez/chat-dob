@@ -60,15 +60,14 @@ Session import, group creation, text/media send, media download and DO restart
 reconnect have been verified live; QR/phone/2FA login and inbound messages from
 other accounts are still unverified. Use a spare account first.
 
-Generic routes (`/status`, `/start`, `/send`, ...) default to `BRIDGE_DRIVER`
-(`wa` in the shipped config). Select a driver per request instead of changing
-the deployment:
+Both drivers are first-class APIs: `/api/whatsapp/*` and `/api/telegram/*`
+always target that driver, independent of deployment config. The legacy flat
+routes (`/status`, `/start`, `/send`, ...) default to `BRIDGE_DRIVER` (`wa` in
+the shipped config) and can be pointed at a driver per request:
 
 - header `x-chat-dob-driver: wa|tg`
 - query `?driver=wa|tg`
 - `createBridgeClient({ baseUrl, token, driver: "tg" })` from the SDK
-
-The `/telegram/*` routes always target `TgBridge` and need no selector.
 
 ## Pairing
 
@@ -102,28 +101,40 @@ curl -X POST "$URL/telegram/login/password" -H "Authorization: Bearer $BRIDGE_TO
 
 ## Routes
 
-JSON API (all require `Authorization: Bearer <BRIDGE_TOKEN>` when set):
+All JSON routes require `Authorization: Bearer <BRIDGE_TOKEN>` when set.
 
-- `GET /status`, `POST /start`, `POST /stop`, `POST /logout`
+Per-driver API: every endpoint exists under `/api/whatsapp/*` and
+`/api/telegram/*` and always targets that driver:
+
+- `GET /status`, `GET /qr.svg`
+- `GET /pair` (pairing snapshot), `POST /pair` (WhatsApp: start the bridge so
+  it emits a QR; Telegram: request a login QR and return login status)
+- `POST /start`, `POST /stop`, `POST /signout` (alias of `POST /logout`)
 - `GET /messages?limit=&chat=`, `GET /chats?limit=`
 - `GET /events?since=&limit=&kinds=a,b&chat=`, `GET /event-log?limit=`
-- `POST /send {to,text}`, `POST /edit {to,id,text}`
-- `POST /delete {to,id}`, `POST /react {to,id,emoji}`
-- `POST /read {to,id?}`, `POST /typing {to,on}`
+- `POST /send {to,text}`, `POST /edit {to,id,text}`, `POST /delete {to,id}`
+- `POST /react {to,id,emoji}`, `POST /read {to,id?}`, `POST /typing {to,on}`
 - `GET /media?limit=&chat=`, `GET /media/stats`
-- `GET /media/file?chat=&id=` (streams from R2)
+- `GET /media/file?chat=&id=` (WhatsApp: streams from R2; Telegram: bounded
+  on-demand download decoded to bytes)
 - `POST /media/drain {limit?}`, `POST /media/retry {limit?}`
-- `GET /webhooks`, `POST /webhooks {url,secret,kinds?}`
-- `POST /webhooks/delete {id}`
-- `GET /qr.svg` (SVG QR from status; 404 when no QR)
-- Telegram always exposed when `TG_SYNC` is bound: `GET /telegram/login/status`,
-  `POST /telegram/login/qr`,
-  `POST /telegram/login/phone {phone}`, `POST /telegram/login/code {code}`,
-  `POST /telegram/login/password {password}`, `POST /telegram/relogin`,
-  `POST /telegram/session/import {session}` (GramJS/Telethon string session,
-  e.g. from `tgcli`), `POST /telegram/group {title,description?}`,
-  `POST /telegram/media/send {to,kind,fileName?,mime?,dataBase64,caption?}`,
-  `GET /telegram/media?chat=&id=` (bounded base64 media decoded to bytes)
+- `GET /webhooks`, `POST /webhooks {url,secret,kinds?}`,
+  `POST /webhooks/delete {id}`
+
+Telegram extras, under `/api/telegram/*` and as legacy `/telegram/*`:
+
+- `GET /login/status`, `POST /login/qr`, `POST /login/phone {phone}`,
+  `POST /login/code {code}`, `POST /login/password {password}`
+- `POST /relogin`, `POST /session/import {session}` (GramJS/Telethon string
+  session, e.g. from `tgcli`), `POST /group {title,description?}`
+- `POST /media/send {to,kind,fileName?,mime?,dataBase64,caption?}`
+- Legacy only: `GET /telegram/media?chat=&id=` (same bytes as
+  `/api/telegram/media/file`)
+
+Legacy flat routes (`/status`, `/start`, `/send`, ...) remain and resolve the
+driver from the `x-chat-dob-driver` header, `?driver=wa|tg`, or
+`BRIDGE_DRIVER`. Invalid selector values return 400; unknown `/api/<name>/*`
+namespaces return 404 `{ "error": "unknown driver" }`.
 
 HTML shells (no data embedded; safe to load without a token):
 
@@ -140,8 +151,8 @@ Errors are JSON `{ "error": "..." }`: 400 bad input, 401 unauthorized,
 - `TG_SYNC` — Durable Object namespace (`TgBridge`, SQLite class)
 - `MEDIA_BUCKET` — R2 bucket `chat-dob-media`
 - `MEDIA_WORKFLOW` — Workflow `chat-dob-media` (`MediaWorkflow`)
-- `BRIDGE_DRIVER` — default driver for generic routes: `wa` (default) or
-  `tg`; override per request with `?driver=` or `x-chat-dob-driver`
+- `BRIDGE_DRIVER` — default driver for the legacy flat routes: `wa` (default)
+  or `tg`; override per request with `?driver=` or `x-chat-dob-driver`
 - `BRIDGE_ID` — Durable Object name, default `default` (also read by the
   media Workflow so it reports back to the same object)
 - `BRIDGE_TOKEN` — secret, optional in local dev
