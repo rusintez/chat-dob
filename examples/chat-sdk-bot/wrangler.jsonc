@@ -1,0 +1,29 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "chat-dob-chat-sdk-bot",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-23",
+  "compatibility_flags": ["nodejs_compat"],
+  "vars": {
+    "BRIDGE_URL": "https://chat-dob-bridge.example.workers.dev",
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "ChatIngressAgent",
+        "class_name": "ChatIngressAgent",
+      },
+      {
+        "name": "ChatSdkStateAgent",
+        "class_name": "ChatSdkStateAgent",
+      },
+    ],
+    "code_update_strategy": { "mode": "immediate" },
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["ChatIngressAgent", "ChatSdkStateAgent"],
+    },
+  ],
+}

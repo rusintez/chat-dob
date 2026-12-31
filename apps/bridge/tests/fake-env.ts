@@ -1,0 +1,269 @@
+import type {
+  IBridgeMediaJob,
+  IBridgeMediaRow,
+  IBridgeStatus,
+  IBridgeWebhookRow,
+} from "@rusintez/chat-dob";
+import type { ITgLoginStatus } from "@rusintez/chat-dob/telegram";
+
+import type {
+  IEnv,
+  IMediaBucket,
+  IMediaObject,
+  ITgBridgeStub,
+  IWaBridgeStub,
+} from "../src/env.ts";
+
+export type IStubCall = {
+  readonly method: string;
+  readonly args: unknown;
+};
+
+export type IFakeStub = {
+  readonly stub: IWaBridgeStub;
+  readonly calls: IStubCall[];
+};
+
+export type IFakeTgStub = {
+  readonly stub: ITgBridgeStub;
+  readonly calls: IStubCall[];
+};
+
+export type IFakeEnvOptions = {
+  readonly stub?: IWaBridgeStub;
+  readonly tgStub?: ITgBridgeStub;
+  readonly driver?: "wa" | "tg";
+  readonly token?: string;
+  readonly bucket?: IMediaBucket;
+  readonly bridgeId?: string;
+};
+
+const BASE_STATUS: IBridgeStatus = {
+  driver: "whatsapp",
+  running: false,
+  phase: "stopped",
+  healthy: false,
+  paired: false,
+  qr: null,
+  alarmAt: null,
+  boots: 1,
+  opens: 0,
+  disconnects: 0,
+  lastCloseCode: null,
+  sockets: 0,
+  alarms: 0,
+  messages: 0,
+  lastOpenAt: null,
+  lastMessageAt: null,
+  lastFrameAt: null,
+  connectedAt: null,
+  historyProgress: null,
+  lastError: null,
+  media: { pending: 0, running: 0, done: 0, error: 0 },
+  capabilities: {
+    edit: true,
+    delete: true,
+    react: true,
+    read: false,
+    typing: true,
+    media: true,
+    history: true,
+  },
+  events: [],
+};
+
+export function createStatus(
+  overrides: Partial<IBridgeStatus> = {},
+): IBridgeStatus {
+  return Object.assign({}, BASE_STATUS, overrides);
+}
+
+export function createMediaRow(
+  overrides: Partial<IBridgeMediaRow> = {},
+): IBridgeMediaRow {
+  return Object.assign(
+    {
+      chat: "chat-1",
+      messageId: "msg-1",
+      kind: "image",
+      mime: "image/png",
+      fileName: "photo.png",
+      size: 3,
+      status: "done",
+      workflowId: null,
+      r2Key: "media/chat-1/msg-1.png",
+      error: null,
+      ts: 1000,
+      updatedAt: 2000,
+    },
+    overrides,
+  );
+}
+
+export function createWebhookRow(
+  overrides: Partial<IBridgeWebhookRow> = {},
+): IBridgeWebhookRow {
+  return Object.assign(
+    {
+      id: "wh-1",
+      url: "https://example.com/hook",
+      kinds: [],
+      cursor: 0,
+      attempts: 0,
+      nextAttemptAt: null,
+      lastAttemptAt: null,
+      lastError: null,
+      createdAt: 1000,
+    },
+    overrides,
+  );
+}
+
+export function createFakeStub(
+  overrides: Partial<IWaBridgeStub> = {},
+): IFakeStub {
+  const calls: IStubCall[] = [];
+  const record = <T>(method: string, args: unknown, result: T): Promise<T> => {
+    calls.push({ method, args });
+    return Promise.resolve(result);
+  };
+  const base: IWaBridgeStub = {
+    status: () => record("status", undefined, createStatus()),
+    start: () =>
+      record(
+        "start",
+        undefined,
+        createStatus({ running: true, phase: "open" }),
+      ),
+    stop: () => record("stop", undefined, createStatus()),
+    logout: () => record("logout", undefined, createStatus()),
+    messages: (args) => record("messages", args, []),
+    chats: (limit) => record("chats", limit, []),
+    events: (args) =>
+      record("events", args, {
+        events: [],
+        cursor: args.since,
+        hasMore: false,
+      }),
+    eventLog: (limit) => record("eventLog", limit, []),
+    send: (args) => record("send", args, { id: "out-1" }),
+    edit: (args) => record("edit", args, { id: args.id }),
+    deleteMessage: (args) => record("deleteMessage", args, { ok: true }),
+    react: (args) => record("react", args, { ok: true }),
+    markRead: (args) => record("markRead", args, { ok: true }),
+    typing: (args) => record("typing", args, { ok: true }),
+    media: (args) => record("media", args, []),
+    mediaStats: () => record("mediaStats", undefined, []),
+    getMedia: (args) => record("getMedia", args, null),
+    getMediaRow: (args) => record("getMediaRow", args, null),
+    updateMedia: (args) => {
+      calls.push({ method: "updateMedia", args });
+      return Promise.resolve();
+    },
+    drainMedia: (limit) => record("drainMedia", limit, 2),
+    retryMedia: (limit) => record("retryMedia", limit, 1),
+    listWebhooks: () => record("listWebhooks", undefined, []),
+    subscribe: (args) => record("subscribe", args, createWebhookRow()),
+    unsubscribe: (id) => record("unsubscribe", id, { ok: true }),
+    flushDeliveries: () => record("flushDeliveries", undefined, 0),
+    refreshMedia: (args) =>
+      record("refreshMedia", args, { directPath: null, url: null }),
+  };
+  const stub = Object.assign({}, base, overrides);
+  return { stub, calls };
+}
+
+const LOGIN_STATUS: ITgLoginStatus = {
+  phase: "qr",
+  method: "qr",
+  configured: true,
+  paired: false,
+  qrUrl: "tg://login?token=test",
+  qrSvg: "<svg></svg>",
+  expiresAt: 123,
+  error: null,
+  me: null,
+  phoneCodeHash: null,
+  attempt: 0,
+};
+
+export function createFakeTgStub(
+  overrides: Partial<ITgBridgeStub> = {},
+): IFakeTgStub {
+  const base = createFakeStub();
+  const calls = base.calls;
+  const record = <T>(method: string, args: unknown, result: T): Promise<T> => {
+    calls.push({ method, args });
+    return Promise.resolve(result);
+  };
+  const tg: ITgBridgeStub = {
+    ...base.stub,
+    loginStatus: () => record("loginStatus", undefined, LOGIN_STATUS),
+    loginQr: () => record("loginQr", undefined, LOGIN_STATUS),
+    loginPhone: (args) => record("loginPhone", args, LOGIN_STATUS),
+    loginCode: (args) =>
+      record("loginCode", args, { ...LOGIN_STATUS, phase: "scanned" }),
+    loginPassword: (args) =>
+      record("loginPassword", args, { ...LOGIN_STATUS, phase: "done" }),
+    relogin: () => record("relogin", undefined, LOGIN_STATUS),
+    downloadMedia: (args) =>
+      record("downloadMedia", args, {
+        chat: args.chat,
+        messageId: args.id,
+        mime: "image/png",
+        fileName: "a.png",
+        size: 3,
+        data: btoa("abc"),
+      }),
+    ...overrides,
+  };
+  return { stub: tg, calls };
+}
+
+export function createFakeBucket(
+  objects: Record<
+    string,
+    { readonly bytes: string; readonly contentType?: string }
+  >,
+): IMediaBucket {
+  return {
+    get: async (key: string) => {
+      const found = objects[key];
+      if (!found) return null;
+      const data = new TextEncoder().encode(found.bytes);
+      const object: IMediaObject = {
+        body: new Response(data).body ?? new ReadableStream<Uint8Array>(),
+        size: data.byteLength,
+        httpMetadata: {
+          contentType: found.contentType ?? "application/octet-stream",
+        },
+      };
+      return object;
+    },
+  };
+}
+
+export function createFakeEnv(options: IFakeEnvOptions = {}): IEnv {
+  const stub = options.stub ?? createFakeStub().stub;
+  const workflow = {} as unknown as Workflow<IBridgeMediaJob>;
+  const tgNamespace =
+    options.tgStub === undefined
+      ? undefined
+      : {
+          idFromName: (name: string) => name,
+          get: () => options.tgStub as ITgBridgeStub,
+        };
+  const env: IEnv = {
+    WA_SYNC: {
+      idFromName: (name: string) => name,
+      get: () => stub,
+    },
+    MEDIA_BUCKET: options.bucket ?? { get: async () => null },
+    MEDIA_WORKFLOW: workflow,
+    ...(tgNamespace === undefined ? {} : { TG_SYNC: tgNamespace }),
+    ...(options.driver === undefined ? {} : { BRIDGE_DRIVER: options.driver }),
+    ...(options.token === undefined ? {} : { BRIDGE_TOKEN: options.token }),
+    ...(options.bridgeId === undefined ? {} : { BRIDGE_ID: options.bridgeId }),
+  };
+  return env;
+}

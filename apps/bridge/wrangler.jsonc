@@ -1,0 +1,76 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "chat-dob-bridge",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-23",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+
+  // Secrets are never checked in. Locally put them in .dev.vars
+  // (scripts/bootstrap.mjs generates BRIDGE_TOKEN); remotely use
+  // `wrangler secret put BRIDGE_TOKEN`.
+
+  // Baileys 7.3.1 needs three workerd shims: ws, lru-cache and baileys-core
+  // (the Rust/WASM core, patched by scripts/vendor-baileys-core.mjs). These
+  // alias the built SDK dist, which wrangler bundles from the workspace.
+  "alias": {
+    "ws": "../../packages/chat-dob/dist/whatsapp/shims/ws.js",
+    "lru-cache": "../../packages/chat-dob/dist/whatsapp/shims/lru-cache.js",
+    "baileys-core": "../../packages/chat-dob/dist/vendor/baileys-core/index.js",
+  },
+  "rules": [
+    { "type": "CompiledWasm", "globs": ["**/*.wasm"], "fallthrough": true },
+  ],
+
+  "durable_objects": {
+    "bindings": [
+      { "name": "WA_SYNC", "class_name": "WaBridge" },
+      { "name": "TG_SYNC", "class_name": "TgBridge" },
+    ],
+    "code_update_strategy": { "mode": "immediate" },
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["WaBridge", "TgBridge"],
+    },
+  ],
+
+  "r2_buckets": [
+    { "binding": "MEDIA_BUCKET", "bucket_name": "chat-dob-media" },
+  ],
+  "workflows": [
+    {
+      "name": "chat-dob-media",
+      "binding": "MEDIA_WORKFLOW",
+      "class_name": "MediaWorkflow",
+    },
+  ],
+
+  // First history import decodes a lot of protobuf on the DO; needs Workers Paid.
+  "limits": { "cpu_ms": 300000, "subrequests": 10000 },
+
+  "vars": {
+    // "wa" (default) or "tg". Telegram needs TG_API_ID and TG_API_HASH as
+    // secrets (`wrangler secret put TG_API_ID` / `TG_API_HASH`).
+    "BRIDGE_DRIVER": "wa",
+    // Keep in sync with the workflow env: the media Workflow reports back to
+    // the Durable Object named BRIDGE_ID.
+    "BRIDGE_ID": "default",
+    "BRIDGE_ALARM_INTERVAL_MS": "60000",
+    "BRIDGE_RECONNECT_DELAY_MS": "3000",
+    // Reset an open socket with no inbound frames for this long (Baileys pings every 30s).
+    "BRIDGE_STALE_OPEN_MS": "90000",
+    // Reset a connection attempt that never reaches open or pairing.
+    "BRIDGE_CONNECT_TIMEOUT_MS": "45000",
+    // "1" downloads full history chunks too; left off to look web-like and
+    // keep account-ban risk low.
+    "WA_FULL_HISTORY": "0",
+    // Presence subscriptions need per-chat subscribes; left off because a
+    // headless client should not look more active than WhatsApp Web.
+    "WA_PRESENCE_SUBSCRIBE": "0",
+    // Media workflows created per 60s alarm wake (clamped to the 100-instance
+    // createBatch cap).
+    "WA_MEDIA_ALARM_LIMIT": "50",
+  },
+}

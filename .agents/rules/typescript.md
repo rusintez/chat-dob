@@ -1,0 +1,96 @@
+# TypeScript rules
+
+Applies to every `.ts` file in the repo.
+
+## Compiler and runtime
+
+- TypeScript 7, `strict` plus `noUncheckedIndexedAccess`,
+  `noImplicitOverride`, `noFallthroughCasesInSwitch`, and
+  `exactOptionalPropertyTypes`. Fix the type error; do not widen or cast.
+- Workers code runs on workerd. Bun only runs tooling and tests. Do not use
+  Node-only APIs in worker code except through `nodejs_compat` (already
+  enabled in Wrangler configs) or the existing shims.
+- `import { DurableObject } from "cloudflare:workers"` is the only runtime
+  import from Cloudflare. Never import `cloudflare:workers` from a file a test
+  imports; keep DO classes in separate files from pure helpers.
+
+## Modules
+
+- ESM only (`"type": "module"`), `module`/`moduleResolution: nodenext`.
+- Relative specifiers carry a `.ts` extension in source. The build rewrites
+  them with `rewriteRelativeImportExtensions`:
+
+```ts
+// correct
+import { clampLimit } from "./store.ts";
+export * from "./types.ts";
+
+// wrong
+import { clampLimit } from "./store";
+import { clampLimit } from "./store.js";
+```
+
+- Import types explicitly:
+
+```ts
+import { insertEvents, type IBridgeEventDraft } from "./store.ts";
+```
+
+## Naming and shapes
+
+- **`type` over `interface`** unless declaration merging or interface `extends`
+  is required.
+- **`I` prefix on type aliases:** `IBridgeEventRow`, `IWhatsAppDriverConfig`.
+- **Functions start with a verb:** `createOk`, `isPaired`, `insertEvents`,
+  `listEventsPage`, `parseWebhook`.
+- **Assertions**: prefer `node:assert/strict` for internal invariants. Keep a
+  typed `throw` when the error type is part of the contract
+  (`BridgeUnsupportedError`).
+
+## Argument shapes
+
+- **A public function or method with more than one argument takes one named
+  options object.**
+
+```ts
+// correct
+insertEvents({ sql, events });
+createBridgeClient({ baseUrl, token });
+
+// wrong
+insertEvents(sql, events);
+```
+
+- A single argument stays positional: `clampLimit(limit)`, `isOk(result)`.
+- Signatures fixed by an external contract keep their shape: a Worker's
+  `fetch(request, env, ctx)`, `WorkflowEntrypoint.run(event, step)`, a
+  Durable Object's `constructor(ctx, env)`, and `Promise.then` callbacks.
+- Internal helpers may stay positional when every call site is in the same
+  file, but keep full-line length and complexity gates in mind.
+
+### Optional properties in options objects
+
+- Options-object fields may be `prop?: T | undefined` when `undefined` and
+  absence mean the same thing, so callers can use shorthand.
+- Keep plain `prop?: T` for serialized payloads (Workflow params, JSON request
+  bodies) and objects merged with spread.
+
+## API surface
+
+- Named exports only. Each public entry point re-exports its surface from an
+  `index.ts`. Keep internals unexported.
+- Source imports use `.ts`; `dist/` is built by `tsc -p tsconfig.build.json`
+  and is what npm consumers load. Do not commit `dist/`.
+- `package.json` exports map subpaths to `./dist/...` with `types` alongside
+  `import`. Add a subpath for each public entry point.
+- Mark the package `"sideEffects": false`.
+- Prefer immutable data: `readonly` fields and discriminated unions.
+
+## Types and JSON
+
+- Payloads that cross the SQLite JSON boundary are typed as a serializable
+  shape and documented next to their event kind (see `architecture.md`).
+- Never put `undefined`, `Date`, `Buffer`, or class instances in an event
+  payload. Use primitives, arrays, and plain objects.
+- `exactOptionalPropertyTypes` is on: use conditional spreads instead of
+  assigning `undefined` to optional fields.

@@ -1,0 +1,57 @@
+# AGENTS.md
+
+Guidance for AI agents in `chat-dob`: Durable Object chat bridges (WhatsApp,
+Telegram, more) with a Cloudflare-native SDK.
+
+Read this file, then every `.agents/rules/*.md`, then the package README for
+whatever you touch. Rules are not auto-loaded.
+
+> **Subagent?** Before acting: read this file, all four rule files, and
+> `.agents/skills/chat-dob-contributor/SKILL.md`. Say which files you read in
+> your report. Stay inside your write scope.
+
+## Layout
+
+- `packages/chat-dob` — published SDK (`@rusintez/chat-dob`), built to `dist/`
+  with subpath exports: `./whatsapp`, `./telegram`, `./chat-sdk`, `./agents`,
+  `./client`, shims, and the vendored `baileys-core`.
+- `apps/bridge` — deployable bridge Worker (Hono API, log UI, R2, media
+  Workflow). Clone-and-deploy; no credentials are baked in.
+- `examples/chat-sdk-bot` — Cloudflare Agent running Vercel Chat SDK against a
+  bridge (webhook ingestion).
+- `examples/pi-durable-agent` — Cloudflare Agent running `pi-durable` over a
+  bridge (inbox cursor + Harness).
+- `Taskfile.yml` — human entry point: `task setup`, `task dev`, `task deploy`.
+
+## Commands
+
+Bun 1.5.0 (`packageManager` pinned). No turbo, no vitest, no pnpm.
+
+```sh
+bun install
+bun run build        # builds packages/chat-dob to dist/
+bun run typecheck
+bun test             # bun test, files are **/*.test.ts
+bun run lint
+bun run format
+bun run check        # lint + format:check + typecheck + test
+```
+
+## Rules
+
+- `.agents/rules/preferences.md` — brevity, docs style, git conventions.
+- `.agents/rules/typescript.md` — naming, options objects, strictness, imports.
+- `.agents/rules/tests.md` — bun:test layout and fake SQL.
+- `.agents/rules/tooling.md` — bun, oxlint/oxfmt, Taskfile, CI, build.
+- `.agents/rules/architecture.md` — core contracts, driver boundaries, event
+  payloads, delivery, adapter and agent glue rules.
+- `.agents/skills/chat-dob-contributor/SKILL.md` — code patterns to copy.
+
+## Guardrails
+
+- Never commit, push, tag, or change versions unless the parent asks.
+- Do not weaken lint, types, or tests to make a gate pass.
+- Do not touch files outside your assigned write scope.
+- No `any`, `@ts-ignore`, or disable comments without an explanation.
+- Do not log or echo secrets, phone numbers, or message bodies beyond what a
+  test or explicit debug route requires.

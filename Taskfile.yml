@@ -1,0 +1,120 @@
+version: "3"
+
+vars:
+  APP_DIR: apps/bridge
+  SDK_DIR: packages/chat-dob
+
+tasks:
+  default:
+    desc: List available tasks
+    cmds:
+      - task --list
+    silent: true
+
+  install:
+    desc: Install workspace dependencies with Bun 1.5.0
+    cmds:
+      - bun install
+
+  build:
+    desc: Build the SDK (vendor baileys-core wasm + tsc) into packages/chat-dob/dist
+    cmds:
+      - bun run build
+
+  check:
+    desc: Lint, format check, build, typecheck and test every workspace
+    cmds:
+      - bun run check
+
+  lint:
+    desc: Run oxlint
+    cmds:
+      - bun run lint
+
+  format:
+    desc: Format with oxfmt
+    cmds:
+      - bun run format
+
+  setup:
+    desc: Install, build, and create local .dev.vars for the bridge app
+    deps:
+      - install
+      - build
+    cmds:
+      - node apps/bridge/scripts/bootstrap.mjs
+
+  dev:
+    desc: Run the bridge Worker locally with wrangler dev
+    deps:
+      - build
+    dir: "{{.APP_DIR}}"
+    cmds:
+      - bunx wrangler dev
+
+  deploy:
+    desc: Build the SDK and deploy the bridge Worker
+    deps:
+      - build
+    dir: "{{.APP_DIR}}"
+    cmds:
+      - bunx wrangler deploy
+
+  pair:
+    desc: Show local bridge status and the pairing URL
+    cmds:
+      - |
+        if [ -f {{.APP_DIR}}/.dev.vars ]; then
+          set -a
+          . {{.APP_DIR}}/.dev.vars
+          set +a
+        fi
+        curl -sS -H "Authorization: Bearer ${BRIDGE_TOKEN:-}" http://127.0.0.1:8787/status || true
+        echo
+        echo "Open http://127.0.0.1:8787/qr (or /log) and paste BRIDGE_TOKEN from {{.APP_DIR}}/.dev.vars"
+
+  status:
+    desc: Show local bridge status
+    cmds:
+      - |
+        if [ -f {{.APP_DIR}}/.dev.vars ]; then
+          set -a
+          . {{.APP_DIR}}/.dev.vars
+          set +a
+        fi
+        curl -sS -H "Authorization: Bearer ${BRIDGE_TOKEN:-}" http://127.0.0.1:8787/status
+
+  logs:
+    desc: Tail deployed bridge Worker logs
+    dir: "{{.APP_DIR}}"
+    cmds:
+      - bunx wrangler tail
+
+  example:chat-sdk:
+    desc: Run the Chat SDK bot example locally
+    deps:
+      - build
+    dir: examples/chat-sdk-bot
+    cmds:
+      - bunx wrangler dev
+
+  example:pi-durable:
+    desc: Run the pi-durable agent example locally
+    deps:
+      - build
+    dir: examples/pi-durable-agent
+    cmds:
+      - bunx wrangler dev
+
+  pack:
+    desc: Build and pack the SDK tarball for a GitHub Release
+    deps:
+      - build
+    dir: "{{.SDK_DIR}}"
+    cmds:
+      - bash -c 'version=$(node -p "require(\"./package.json\").version"); bun pm pack --filename "chat-dob-${version}.tgz"; ls -la "chat-dob-${version}.tgz"'
+
+  release:
+    desc: Release tasks are tag-driven in GitHub Actions (push a vX.Y.Z tag)
+    cmds:
+      - echo "Push a vX.Y.Z tag; .github/workflows/release.yml builds, tests, packs and publishes the tarball."

@@ -1,0 +1,147 @@
+# chat-dob bridge app
+
+Deployable Cloudflare Worker for a chat-dob bridge: Hono JSON API, log UI,
+QR pairing page, webhook management, R2 media streaming, and media Workflow
+binding. Runs either the WhatsApp driver (`BRIDGE_DRIVER=wa`, default) or the
+Telegram MTProto driver (`BRIDGE_DRIVER=tg`). Clone-and-deploy; no credentials
+are baked in.
+
+> WhatsApp (and Telegram) bridges use unofficial client libraries against
+> personal accounts. Accounts can be limited or banned. Use only your own
+> accounts, keep `BRIDGE_TOKEN` secret, and do not expose the Worker without
+> it.
+
+## Setup
+
+Preferred entry point is the repo Taskfile:
+
+```sh
+task setup          # install, build the SDK, run scripts/bootstrap.mjs
+task dev            # wrangler dev in apps/bridge
+task pair           # start the bridge and show pairing status
+task deploy         # build and deploy the Worker
+```
+
+Manual equivalent:
+
+```sh
+bun install
+bun run --filter @rusintez/chat-dob build
+node apps/bridge/scripts/bootstrap.mjs
+cd apps/bridge && bunx wrangler r2 bucket create chat-dob-media
+cd apps/bridge && bunx wrangler dev
+```
+
+`scripts/bootstrap.mjs` writes `apps/bridge/.dev.vars` from
+`.dev.vars.example` with a random `BRIDGE_TOKEN` when one is missing and
+leaves an existing token alone. For production set it as a secret:
+
+```sh
+cd apps/bridge && bunx wrangler secret put BRIDGE_TOKEN
+```
+
+When `BRIDGE_TOKEN` is unset the API is open (local dev only); both the
+`/status` JSON and this README warn about that. Set a token before exposing
+the Worker.
+
+### Telegram deployment
+
+Set `BRIDGE_DRIVER` to `tg` in `wrangler.jsonc`, then provide app credentials
+from <https://my.telegram.org> as secrets:
+
+```sh
+cd apps/bridge
+bunx wrangler secret put TG_API_ID
+bunx wrangler secret put TG_API_HASH
+# optional: bunx wrangler secret put TG_PASSWORD
+```
+
+Both DO bindings exist in the config; only the selected driver is started.
+Telegram login is **not verified against a real account** in this repo; use a
+spare account first.
+
+## Pairing
+
+WhatsApp (`BRIDGE_DRIVER=wa`):
+
+- Open `/qr` or `/log`, paste the token, save it (kept in `localStorage`),
+  then press Start.
+- `/qr` polls `/status` and renders `/qr.svg` with the `Authorization`
+  header; scan the code from WhatsApp > Linked devices.
+- `/log` shows the event log, chat selector, message reader, send box,
+  kind filter, and pause checkbox.
+
+Telegram (`BRIDGE_DRIVER=tg`):
+
+- `/qr` shows the Telegram QR code from `/telegram/login/status`, and asks
+  for the 2FA password when the login reaches that phase.
+- Or drive login by API (all require the bearer token):
+
+```sh
+curl -X POST "$URL/telegram/login/phone" -H "Authorization: Bearer $BRIDGE_TOKEN" \
+  -H 'content-type: application/json' -d '{"phone":"+15551234567"}'
+curl -X POST "$URL/telegram/login/code" -H "Authorization: Bearer $BRIDGE_TOKEN" \
+  -H 'content-type: application/json' -d '{"code":"12345"}'
+curl -X POST "$URL/telegram/login/password" -H "Authorization: Bearer $BRIDGE_TOKEN" \
+  -H 'content-type: application/json' -d '{"password":"..."}'
+```
+
+## Routes
+
+JSON API (all require `Authorization: Bearer <BRIDGE_TOKEN>` when set):
+
+- `GET /status`, `POST /start`, `POST /stop`, `POST /logout`
+- `GET /messages?limit=&chat=`, `GET /chats?limit=`
+- `GET /events?since=&limit=&kinds=a,b&chat=`, `GET /event-log?limit=`
+- `POST /send {to,text}`, `POST /edit {to,id,text}`
+- `POST /delete {to,id}`, `POST /react {to,id,emoji}`
+- `POST /read {to,id?}`, `POST /typing {to,on}`
+- `GET /media?limit=&chat=`, `GET /media/stats`
+- `GET /media/file?chat=&id=` (streams from R2)
+- `POST /media/drain {limit?}`, `POST /media/retry {limit?}`
+- `GET /webhooks`, `POST /webhooks {url,secret,kinds?}`
+- `POST /webhooks/delete {id}`
+- `GET /qr.svg` (SVG QR from status; 404 when no QR)
+- Telegram only: `GET /telegram/login/status`, `POST /telegram/login/qr`,
+  `POST /telegram/login/phone {phone}`, `POST /telegram/login/code {code}`,
+  `POST /telegram/login/password {password}`, `POST /telegram/relogin`,
+  `GET /telegram/media?chat=&id=` (bounded base64 media decoded to bytes)
+
+HTML shells (no data embedded; safe to load without a token):
+
+- `GET /` — status, start/stop, token input
+- `GET /log` — event log and message tools
+- `GET /qr` — QR pairing page
+
+Errors are JSON `{ "error": "..." }`: 400 bad input, 401 unauthorized,
+501 unsupported by the driver, 503 bridge unavailable, 500 internal.
+
+## Bindings
+
+- `WA_SYNC` — Durable Object namespace (`WaBridge`, SQLite class)
+- `TG_SYNC` — Durable Object namespace (`TgBridge`, SQLite class)
+- `MEDIA_BUCKET` — R2 bucket `chat-dob-media`
+- `MEDIA_WORKFLOW` — Workflow `chat-dob-media` (`MediaWorkflow`)
+- `BRIDGE_DRIVER` — `wa` (default) or `tg`
+- `BRIDGE_ID` — Durable Object name, default `default` (also read by the
+  media Workflow so it reports back to the same object)
+- `BRIDGE_TOKEN` — secret, optional in local dev
+- `TG_API_ID`, `TG_API_HASH` — secrets for the Telegram driver
+
+## Wrangler alias note
+
+Baileys needs three workerd shims. `wrangler.jsonc` aliases them to the
+built SDK package instead of source files:
+
+```jsonc
+"alias": {
+  "ws": "../../packages/chat-dob/dist/whatsapp/shims/ws.js",
+  "lru-cache": "../../packages/chat-dob/dist/whatsapp/shims/lru-cache.js",
+  "baileys-core": "../../packages/chat-dob/dist/vendor/baileys-core/index.js"
+}
+```
+
+Build the SDK (`bun run --filter @rusintez/chat-dob build`) before
+`wrangler dev` or `wrangler deploy`, otherwise those alias targets do not
+exist. Consumers of the published package point the same aliases at
+`node_modules/@rusintez/chat-dob/dist/...` paths; see the package README.

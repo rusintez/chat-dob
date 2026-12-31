@@ -1,0 +1,4 @@
+# Copy to .dev.vars and fill in real values. Never commit .dev.vars.
+BRIDGE_URL=https://chat-dob-bridge.example.workers.dev
+BRIDGE_TOKEN=replace-with-bridge-bearer-token
+WEBHOOK_SECRET=replace-with-webhook-hmac-secret

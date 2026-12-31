@@ -1,0 +1,107 @@
+import type { IBridgeMediaJob, IBridgeRpc } from "@rusintez/chat-dob";
+import type {
+  ITgDownloadedMedia,
+  ITgLoginStatus,
+} from "@rusintez/chat-dob/telegram";
+
+export type IWaBridgeStub = IBridgeRpc & {
+  refreshMedia?(args: {
+    chat: string;
+    id: string;
+  }): Promise<{ directPath: string | null; url: string | null }>;
+};
+
+export type ITgLoginStub = {
+  loginStatus(): Promise<ITgLoginStatus>;
+  loginQr(): Promise<ITgLoginStatus>;
+  loginPhone(args: { phone: string }): Promise<ITgLoginStatus>;
+  loginCode(args: { code: string }): Promise<ITgLoginStatus>;
+  loginPassword(args: { password: string }): Promise<ITgLoginStatus>;
+  relogin(): Promise<ITgLoginStatus>;
+  downloadMedia(args: {
+    chat: string;
+    id: string;
+  }): Promise<ITgDownloadedMedia>;
+};
+
+export type ITgBridgeStub = IBridgeRpc & ITgLoginStub;
+
+// Structural view of a Durable Object namespace. The real binding is a
+// `DurableObjectNamespace` whose RPC stub implements the matching interface;
+// keeping this narrow lets tests pass a fake namespace.
+export type IWaSyncNamespace = {
+  readonly idFromName: (name: string) => unknown;
+  readonly get: (id: unknown) => IWaBridgeStub;
+};
+
+export type ITgSyncNamespace = {
+  readonly idFromName: (name: string) => unknown;
+  readonly get: (id: unknown) => ITgBridgeStub;
+};
+
+// Narrow R2 view: the app only streams objects by key. The real binding is an
+// `R2Bucket`; its object bodies satisfy this shape.
+export type IMediaObject = {
+  readonly body: ReadableStream;
+  readonly size: number;
+  readonly httpMetadata?:
+    | { readonly contentType?: string | undefined }
+    | undefined;
+};
+
+export type IMediaBucket = {
+  readonly get: (key: string) => Promise<IMediaObject | null>;
+};
+
+export type IBridgeDriverChoice = "wa" | "tg";
+
+export type IEnv = {
+  readonly WA_SYNC: IWaSyncNamespace;
+  readonly TG_SYNC?: ITgSyncNamespace | undefined;
+  readonly MEDIA_BUCKET: IMediaBucket;
+  readonly MEDIA_WORKFLOW: Workflow<IBridgeMediaJob>;
+  readonly BRIDGE_TOKEN?: string | undefined;
+  readonly BRIDGE_ID?: string | undefined;
+  readonly BRIDGE_DRIVER?: string | undefined;
+  readonly BRIDGE_ALARM_INTERVAL_MS?: string | undefined;
+  readonly BRIDGE_RECONNECT_DELAY_MS?: string | undefined;
+  readonly BRIDGE_STALE_OPEN_MS?: string | undefined;
+  readonly BRIDGE_CONNECT_TIMEOUT_MS?: string | undefined;
+  readonly WA_FULL_HISTORY?: string | undefined;
+  readonly WA_PRESENCE_SUBSCRIBE?: string | undefined;
+  readonly WA_MEDIA_ALARM_LIMIT?: string | undefined;
+  readonly TG_API_ID?: string | undefined;
+  readonly TG_API_HASH?: string | undefined;
+  readonly TG_MARK_READ_ON_INBOUND?: string | undefined;
+  readonly TG_MEDIA_MAX_BYTES?: string | undefined;
+};
+
+export const DEFAULT_BRIDGE_ID = "default";
+
+export function resolveBridgeId(env: IEnv): string {
+  const id = env.BRIDGE_ID?.trim();
+  return id ? id : DEFAULT_BRIDGE_ID;
+}
+
+export function driverOf(env: IEnv): IBridgeDriverChoice {
+  const raw = env.BRIDGE_DRIVER?.trim().toLowerCase();
+  return raw === "tg" ? "tg" : "wa";
+}
+
+export function getStub(env: IEnv): IBridgeRpc {
+  if (driverOf(env) === "tg") {
+    const namespace = env.TG_SYNC;
+    if (!namespace) {
+      throw new Error("TG_SYNC Durable Object binding is not configured");
+    }
+    return namespace.get(namespace.idFromName(resolveBridgeId(env)));
+  }
+  return env.WA_SYNC.get(env.WA_SYNC.idFromName(resolveBridgeId(env)));
+}
+
+export function getTgStub(env: IEnv): ITgBridgeStub | null {
+  if (driverOf(env) !== "tg") return null;
+  const namespace = env.TG_SYNC;
+  if (!namespace) return null;
+  return namespace.get(namespace.idFromName(resolveBridgeId(env)));
+}

@@ -1,0 +1,23 @@
+{
+  "name": "@chat-dob/example-chat-sdk-bot",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "bun test",
+    "lint": "oxlint .",
+    "format": "oxfmt .",
+    "format:check": "oxfmt --check ."
+  },
+  "dependencies": {
+    "@rusintez/chat-dob": "workspace:*",
+    "agents": "^0.39.0",
+    "chat": "^4.49.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  }
+}
