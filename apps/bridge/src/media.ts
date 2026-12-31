@@ -7,12 +7,12 @@ const INLINE_KINDS: ReadonlySet<string> = new Set([
   "sticker",
 ]);
 
-const isSafeFileNameCode = (code: number): boolean => {
+const isSafeFileNameCode = (code: number) => {
   if (code < 0x20 || code === 0x7f) return false;
   return code !== 0x22 && code !== 0x2f && code !== 0x5c;
 };
 
-export const sanitizeFileName = (name: string): string => {
+export const sanitizeFileName = (name: string) => {
   let out = "";
   for (const char of name) {
     const code = char.codePointAt(0) ?? 0;
@@ -25,7 +25,7 @@ export const sanitizeFileName = (name: string): string => {
 export const getFileNameFor = (row: {
   readonly fileName: string | null;
   readonly messageId: string;
-}): string => {
+}) => {
   return row.fileName ?? row.messageId;
 };
 
@@ -35,7 +35,7 @@ export const buildContentDisposition = ({
 }: {
   readonly fileName: string;
   readonly inline: boolean;
-}): string => {
+}) => {
   const safe = sanitizeFileName(fileName);
   const type = inline ? "inline" : "attachment";
   return `${type}; filename="${safe}"`;

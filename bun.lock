@@ -19,7 +19,6 @@
       "dependencies": {
         "@rusintez/chat-dob": "workspace:*",
         "hono": "^5.0.6",
-        "qrcode-generator": "^2.0.4",
       },
       "devDependencies": {
         "wrangler": "^4.177.0",
@@ -52,7 +51,7 @@
     },
     "packages/chat-dob": {
       "name": "@rusintez/chat-dob",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "dependencies": {
         "@mtcute/core": "^0.32.9",
         "@mtcute/wasm": "^0.32.9",

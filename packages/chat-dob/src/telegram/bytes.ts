@@ -1,7 +1,7 @@
 const CHUNK = 0x8000;
 
 /** Encode bytes as base64 using the web-safe chunked path (no Node Buffer). */
-export const encodeBase64 = (bytes: Uint8Array): string => {
+export const encodeBase64 = (bytes: Uint8Array) => {
   const chunks: string[] = [];
   for (let i = 0; i < bytes.length; i += CHUNK) {
     chunks.push(String.fromCharCode(...bytes.subarray(i, i + CHUNK)));

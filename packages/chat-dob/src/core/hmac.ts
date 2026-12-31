@@ -1,12 +1,12 @@
 const encoder = new TextEncoder();
 
-const encodeHex = (bytes: Uint8Array): string => {
+const encodeHex = (bytes: Uint8Array) => {
   return Array.from(bytes)
     .map((byte) => byte.toString(16).padStart(2, "0"))
     .join("");
 };
 
-const decodeHex = (hex: string): Uint8Array => {
+const decodeHex = (hex: string) => {
   const clean = hex.startsWith("sha256=") ? hex.slice(7) : hex;
   const out = new Uint8Array(clean.length / 2);
   for (let i = 0; i < out.length; i += 1) {
@@ -21,7 +21,7 @@ export const signWebhook = async ({
 }: {
   secret: string;
   body: string;
-}): Promise<string> => {
+}) => {
   const key = await crypto.subtle.importKey(
     "raw",
     encoder.encode(secret),
@@ -41,7 +41,7 @@ export const verifyWebhook = async ({
   secret: string;
   body: string;
   signature: string | null;
-}): Promise<boolean> => {
+}) => {
   if (!signature || !signature.startsWith("sha256=")) return false;
   const expected = await signWebhook({ secret, body });
   const a = decodeHex(expected);

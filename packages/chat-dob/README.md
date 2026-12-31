@@ -13,7 +13,7 @@ Cloudflare Agents, and `@earendil-works/pi-durable`.
 From a GitHub Release tarball (pushed by a `vX.Y.Z` tag):
 
 ```sh
-bun add https://github.com/rusintez/chat-dob/releases/download/v0.4.0/chat-dob-0.4.0.tgz
+bun add https://github.com/rusintez/chat-dob/releases/download/v0.4.1/chat-dob-0.4.1.tgz
 ```
 
 Or from npm when published:

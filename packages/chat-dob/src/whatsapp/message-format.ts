@@ -12,22 +12,19 @@ type IMessageSummary = { readonly kind: string; readonly body: string };
 
 type IDescribe = (content: proto.IMessage) => IMessageSummary | null;
 
-const getCaption = (media: object): string | null => {
+const getCaption = (media: object) => {
   if (!("caption" in media)) return null;
   const caption = media.caption;
   return typeof caption === "string" && caption.length > 0 ? caption : null;
 };
 
-const describeMedia = (
-  kind: string,
-  media: object | null | undefined,
-): IMessageSummary | null => {
+const describeMedia = (kind: string, media: object | null | undefined) => {
   if (!media) return null;
   const caption = getCaption(media);
   return { kind, body: `[${kind}]${caption ? ` ${caption}` : ""}` };
 };
 
-const describeAudio = (content: proto.IMessage): IMessageSummary | null => {
+const describeAudio = (content: proto.IMessage) => {
   const audio = content.audioMessage;
   if (!audio) return null;
   const seconds = Number(audio.seconds ?? 0);
@@ -38,7 +35,7 @@ const describeAudio = (content: proto.IMessage): IMessageSummary | null => {
   };
 };
 
-const describeDocument = (content: proto.IMessage): IMessageSummary | null => {
+const describeDocument = (content: proto.IMessage) => {
   const document = content.documentMessage;
   if (!document) return null;
   const name = document.fileName ?? "file";
@@ -76,7 +73,7 @@ export const describeMessage = (message: WAMessage): IMessageSummary | null => {
   return DESCRIBE[type]?.(content) ?? null;
 };
 
-const normalizeJid = (value: string | null | undefined): string | null => {
+const normalizeJid = (value: string | null | undefined) => {
   return value ? jidNormalizedUser(value) : null;
 };
 
@@ -88,7 +85,7 @@ const resolveSender = ({
   message: WAMessage;
   chat: string;
   fromMe: boolean;
-}): string | null => {
+}) => {
   if (fromMe) return "me";
   if (!chat.endsWith("@g.us")) return chat;
   return normalizeJid(message.key.participant ?? message.participant);

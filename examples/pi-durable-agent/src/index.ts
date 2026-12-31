@@ -1,4 +1,4 @@
-import { createModels, type Models } from "@earendil-works/pi-ai/models";
+import { createModels } from "@earendil-works/pi-ai/models";
 import { openaiProvider } from "@earendil-works/pi-ai/providers/openai";
 import { openDurableObjectSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/cloudflare";
 import { verifyWebhook } from "@rusintez/chat-dob";
@@ -9,7 +9,7 @@ import {
   type IBridgeHarness,
 } from "@rusintez/chat-dob/agents";
 import { createBridgeClient } from "@rusintez/chat-dob/client";
-import type { IBridgeEventRow, IBridgeWebhookBatch } from "@rusintez/chat-dob";
+import type { IBridgeEventRow } from "@rusintez/chat-dob";
 import { Agent, getAgentByName, routeAgentRequest } from "agents";
 
 type IEnv = {
@@ -28,11 +28,7 @@ const SYSTEM_PROMPT =
   "is sent back to the chat that wrote to you. Use send_message only to " +
   "message another chat; list_chats and search_messages inspect the bridge.";
 
-const createBridgeModels = ({
-  apiKey,
-}: {
-  readonly apiKey: string;
-}): Models => {
+const createBridgeModels = ({ apiKey }: { readonly apiKey: string }) => {
   const models = createModels({
     authContext: {
       env: async (name) => (name === "OPENAI_API_KEY" ? apiKey : undefined),
@@ -83,7 +79,7 @@ export class PiDurableAgent extends Agent<IEnv> {
   }
 }
 
-const parseJsonBatch = (body: string): IBridgeWebhookBatch | null => {
+const parseJsonBatch = (body: string) => {
   let parsed: unknown;
   try {
     parsed = JSON.parse(body);
@@ -101,7 +97,7 @@ const verifySignature = async ({
   readonly request: Request;
   readonly body: string;
   readonly env: IEnv;
-}): Promise<boolean> => {
+}) => {
   const secret = env.WEBHOOK_SECRET;
   if (secret === undefined) return true;
   return verifyWebhook({
@@ -117,7 +113,7 @@ const handleWebhook = async ({
 }: {
   readonly request: Request;
   readonly env: IEnv;
-}): Promise<Response> => {
+}) => {
   const body = await request.text();
   if (!(await verifySignature({ request, body, env }))) {
     return new Response("invalid signature", { status: 401 });

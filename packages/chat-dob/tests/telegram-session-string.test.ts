@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 
 import { parseGramjsSessionString } from "../src/telegram/session-string.ts";
 
-const createKey = (): Uint8Array => {
+const createKey = () => {
   return Uint8Array.from({ length: 256 }, (_, index) => index % 256);
 };
 
@@ -16,7 +16,7 @@ const encodePrefixed = ({
   ip: string;
   port: number;
   key: Uint8Array;
-}): string => {
+}) => {
   const ipBytes = new TextEncoder().encode(ip);
   const bytes = new Uint8Array(1 + 2 + ipBytes.length + 2 + key.length);
   bytes[0] = dcId;
@@ -40,7 +40,7 @@ const encodeTelethon = ({
   ip: string;
   port: number;
   key: Uint8Array;
-}): string => {
+}) => {
   const octets = ip.split(".").map(Number);
   const bytes = new Uint8Array(1 + 4 + 2 + key.length);
   bytes[0] = dcId;

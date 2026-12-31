@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
 import { resolveBridgeId, type IEnv } from "../src/env.ts";
-import { createApp } from "../src/routes.ts";
+import { createApp } from "../src/app.ts";
 import {
   createFakeBucket,
   createFakeEnv,
@@ -36,7 +36,7 @@ const postJson = ({
   );
 };
 
-const createNamedError = (name: string, message: string): Error => {
+const createNamedError = (name: string, message: string) => {
   const error = new Error(message);
   error.name = name;
   return error;

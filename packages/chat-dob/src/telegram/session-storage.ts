@@ -74,7 +74,7 @@ export type ITgSessionStorage = ITelegramStorageProvider & {
   readonly hasAuthKey: () => boolean;
 };
 
-export const initTgSessionSchema = (sql: ISql): void => {
+export const initTgSessionSchema = (sql: ISql) => {
   for (const statement of SCHEMA) sql.exec<ISqlRow>(statement);
 };
 
@@ -82,11 +82,11 @@ const readFirst = <T extends ISqlRow>(
   sql: ISql,
   query: string,
   ...bindings: IBinding[]
-): T | null => {
+) => {
   return sql.exec<T>(query, ...bindings).toArray()[0] ?? null;
 };
 
-const run = (sql: ISql, query: string, ...bindings: IBinding[]): void => {
+const run = (sql: ISql, query: string, ...bindings: IBinding[]) => {
   sql.exec<ISqlRow>(query, ...bindings).toArray();
 };
 
@@ -117,7 +117,7 @@ const createKv = (sql: ISql): IKeyValueRepository => {
   };
 };
 
-const setAuthKey = (sql: ISql, dc: number, key: Uint8Array | null): void => {
+const setAuthKey = (sql: ISql, dc: number, key: Uint8Array | null) => {
   if (!key) {
     run(sql, "DELETE FROM tg_auth_keys WHERE dc = ?", dc);
     return;
@@ -136,7 +136,7 @@ const setTempAuthKey = (
   idx: number,
   key: Uint8Array | null,
   expires: number,
-): void => {
+) => {
   if (!key) {
     run(sql, "DELETE FROM tg_temp_keys WHERE dc = ? AND idx = ?", dc, idx);
     return;
@@ -187,18 +187,16 @@ const createAuthKeys = (sql: ISql): IAuthKeysRepository => {
   };
 };
 
-const parseUsernames = (value: string): string[] => {
+const parseUsernames = (value: string) => {
   return value.split(" ").filter((name) => name.length > 0);
 };
 
-const formatUsernames = (usernames: readonly string[]): string => {
+const formatUsernames = (usernames: readonly string[]) => {
   const names = usernames.map((name) => name.toLowerCase()).join(" ");
   return names.length > 0 ? ` ${names} ` : "";
 };
 
-const mapPeerInfo = (
-  row: ITgPeerRow | null,
-): IPeersRepository.PeerInfo | null => {
+const mapPeerInfo = (row: ITgPeerRow | null) => {
   if (!row) return null;
   const base = {
     id: Number(row.id),
@@ -310,10 +308,10 @@ export const createTgSessionStorage = ({
   const peers = createPeers(sql);
   const refMessages = createRefMessages(sql);
   const driver: IStorageDriver = {};
-  const wipe = (): void => {
+  const wipe = () => {
     for (const table of TABLES) run(sql, `DELETE FROM ${table}`);
   };
-  const hasAuthKey = (): boolean =>
+  const hasAuthKey = () =>
     readFirst<{ found: number }>(
       sql,
       "SELECT 1 AS found FROM tg_auth_keys LIMIT 1",

@@ -78,13 +78,13 @@ export const formatTgChatId = ({
 }: {
   chatId: string | number;
   topicId?: string | number | null | undefined;
-}): string => {
+}) => {
   const base = `tg:${String(chatId)}`;
   if (topicId === null || topicId === undefined || topicId === "") return base;
   return `${base}:${String(topicId)}`;
 };
 
-const parseChatPart = (value: string, part: string): number => {
+const parseChatPart = (value: string, part: string) => {
   const chatId = Number(part);
   if (!Number.isInteger(chatId) || chatId === 0) {
     throw new Error(`invalid telegram chat id: ${value}`);
@@ -92,10 +92,7 @@ const parseChatPart = (value: string, part: string): number => {
   return chatId;
 };
 
-const parseTopicPart = (
-  value: string,
-  part: string | undefined,
-): number | null => {
+const parseTopicPart = (value: string, part: string | undefined) => {
   if (part === undefined || part === "") return null;
   const topicId = Number(part);
   if (!Number.isInteger(topicId) || topicId <= 0) {
@@ -121,13 +118,13 @@ export const parseTgChatId = (
   };
 };
 
-const formatDurationSuffix = (value: number | null | undefined): string => {
+const formatDurationSuffix = (value: number | null | undefined) => {
   if (value === null || value === undefined) return "";
   if (!Number.isFinite(value) || value <= 0) return "";
   return ` ${Math.max(1, Math.round(value))}s`;
 };
 
-const formatOther = (): string => {
+const formatOther = () => {
   return "[media]";
 };
 
@@ -162,12 +159,12 @@ const MEDIA_FORMATTERS: Record<ITgMediaKind, (media: ITgMediaInput) => string> =
     other: formatOther,
   };
 
-export const formatTgMediaSummary = (media: ITgMediaInput): string => {
+export const formatTgMediaSummary = (media: ITgMediaInput) => {
   const formatter = MEDIA_FORMATTERS[media.kind] ?? formatOther;
   return formatter(media);
 };
 
-const truncate = (text: string, max: number): string => {
+const truncate = (text: string, max: number) => {
   return text.length > max ? `${text.slice(0, max)}...` : text;
 };
 
@@ -285,7 +282,7 @@ export const buildTgReactionEvent = ({
 };
 
 /** Lowercase slug used for `tg.*` service event kinds. */
-export const normalizeServiceAction = (action: string): string => {
+export const normalizeServiceAction = (action: string) => {
   const slug = action
     .trim()
     .toLowerCase()
@@ -319,19 +316,15 @@ export const buildTgServiceEvent = ({
   };
 };
 
-const normalizeNullableText = (
-  value: string | null | undefined,
-): string | null => {
+const normalizeNullableText = (value: string | null | undefined) => {
   return value ?? null;
 };
 
-const normalizeNullableSize = (
-  value: number | null | undefined,
-): number | null => {
+const normalizeNullableSize = (value: number | null | undefined) => {
   return value ?? null;
 };
 
-const normalizeTextOrEmpty = (value: string | null | undefined): string => {
+const normalizeTextOrEmpty = (value: string | null | undefined) => {
   return value ?? "";
 };
 
@@ -341,7 +334,7 @@ const buildMediaDraft = ({
 }: {
   message: ITgMessageInput;
   media: ITgMediaInput;
-}): IBridgeMediaDraft => {
+}) => {
   return {
     chat: formatTgChatId({ chatId: message.chatId, topicId: message.topicId }),
     messageId: message.id,

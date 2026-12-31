@@ -59,7 +59,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> => {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 };
 
-const readTopicId = (payload: unknown): string | undefined => {
+const readTopicId = (payload: unknown) => {
   if (!isRecord(payload)) return undefined;
   const topicId = payload.topicId;
   return typeof topicId === "string" && topicId.length > 0
@@ -67,13 +67,13 @@ const readTopicId = (payload: unknown): string | undefined => {
     : undefined;
 };
 
-const clampFetchLimit = (limit: number | undefined): number => {
+const clampFetchLimit = (limit: number | undefined) => {
   if (limit === undefined || !Number.isFinite(limit))
     return DEFAULT_FETCH_LIMIT;
   return Math.min(Math.max(Math.floor(limit), 1), MAX_FETCH_LIMIT);
 };
 
-const parseCursor = (cursor: string | undefined): number | undefined => {
+const parseCursor = (cursor: string | undefined) => {
   if (cursor === undefined) return undefined;
   const parsed = Number.parseInt(cursor, 10);
   if (!Number.isFinite(parsed)) {
@@ -82,17 +82,9 @@ const parseCursor = (cursor: string | undefined): number | undefined => {
   return parsed;
 };
 
-const compareMessageRows = (
-  a: IBridgeMessageRow,
-  b: IBridgeMessageRow,
-): number => {
+const compareMessageRows = (a: IBridgeMessageRow, b: IBridgeMessageRow) => {
   if (a.ts !== b.ts) return a.ts - b.ts;
   return a.id.localeCompare(b.id);
-};
-
-type IMessagePage = {
-  readonly rows: readonly IBridgeMessageRow[];
-  readonly nextCursor?: string;
 };
 
 const selectPage = ({
@@ -105,7 +97,7 @@ const selectPage = ({
   readonly limit: number;
   readonly hasEarlierOrLater: boolean;
   readonly direction: "forward" | "backward";
-}): IMessagePage => {
+}) => {
   if (direction === "forward") {
     const rows = candidates.slice(0, limit);
     const last = rows[rows.length - 1];
@@ -124,7 +116,7 @@ const isDirectChat = ({
 }: {
   readonly driver: IBridgeDriver;
   readonly chatId: string;
-}): boolean => {
+}) => {
   if (driver === "wa") return !chatId.endsWith("@g.us");
   return !chatId.startsWith("-");
 };

@@ -78,10 +78,7 @@ type IMediaRetryContent = {
   mimetype: string | null;
 };
 
-const retryContentOf = (
-  kind: string,
-  content: IMediaRetryContent,
-): proto.IMessage | null => {
+const retryContentOf = (kind: string, content: IMediaRetryContent) => {
   switch (kind) {
     case "image":
       return { imageMessage: content };
@@ -98,12 +95,7 @@ const retryContentOf = (
   }
 };
 
-const buildMediaRetryMessage = (
-  record: IBridgeMediaStored,
-): {
-  readonly message: WAMessage;
-  readonly content: IMediaRetryContent;
-} | null => {
+const buildMediaRetryMessage = (record: IBridgeMediaStored) => {
   // Baileys updates content.directPath/url in place after the phone replies.
   const content: IMediaRetryContent = {
     mediaKey: Buffer.from(record.mediaKey, "base64"),

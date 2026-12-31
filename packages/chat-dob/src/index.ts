@@ -4,6 +4,7 @@ export * from "./core/delivery.ts";
 export * from "./core/errors.ts";
 export * from "./core/hmac.ts";
 export * from "./core/payload.ts";
+export * from "./core/qr.ts";
 export * from "./core/sql.ts";
 export * from "./core/store.ts";
 export * from "./core/types.ts";

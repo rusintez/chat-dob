@@ -564,13 +564,13 @@ const fillTemplate = ({
   readonly template: string;
   readonly style: string;
   readonly script: string;
-}): string => {
+}) => {
   return template
     .replace("__STYLE__", () => style)
     .replace("__SCRIPT__", () => script);
 };
 
-export const renderStatusPage = (): string => {
+export const renderStatusPage = () => {
   return fillTemplate({
     template: STATUS_TEMPLATE,
     style: PAGE_STYLE,
@@ -578,7 +578,7 @@ export const renderStatusPage = (): string => {
   });
 };
 
-export const renderLogPage = (): string => {
+export const renderLogPage = () => {
   return fillTemplate({
     template: LOG_TEMPLATE,
     style: PAGE_STYLE,
@@ -586,7 +586,7 @@ export const renderLogPage = (): string => {
   });
 };
 
-export const renderQrPage = (): string => {
+export const renderQrPage = () => {
   return fillTemplate({
     template: QR_TEMPLATE,
     style: PAGE_STYLE,

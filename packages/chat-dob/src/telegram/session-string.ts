@@ -10,7 +10,7 @@ export type ITgGramjsSession = {
   readonly authKey: Uint8Array;
 };
 
-const decodeBase64 = (value: string): Uint8Array => {
+const decodeBase64 = (value: string) => {
   const clean = value.replace(/\s+/g, "");
   if (clean.length === 0 || clean.length % 4 !== 0) {
     throw new Error("invalid Telegram session string: bad base64");
@@ -22,12 +22,7 @@ const decodeBase64 = (value: string): Uint8Array => {
   }
 };
 
-const readIpv4Address = (
-  raw: Uint8Array,
-): {
-  readonly ipAddress: string;
-  readonly offset: number;
-} => {
+const readIpv4Address = (raw: Uint8Array) => {
   if (raw.length < 7) {
     throw new Error("invalid Telegram session string: truncated");
   }
@@ -35,12 +30,7 @@ const readIpv4Address = (
   return { ipAddress, offset: 5 };
 };
 
-const readPrefixedAddress = (
-  raw: Uint8Array,
-): {
-  readonly ipAddress: string;
-  readonly offset: number;
-} => {
+const readPrefixedAddress = (raw: Uint8Array) => {
   const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
   const length = view.getInt16(1, false);
   if (length <= 0 || length > 100 || 3 + length + 2 > raw.length) {
@@ -56,13 +46,13 @@ const readAddress = ({
 }: {
   raw: Uint8Array;
   encodedLength: number;
-}): { readonly ipAddress: string; readonly offset: number } => {
+}) => {
   return encodedLength === 352
     ? readIpv4Address(raw)
     : readPrefixedAddress(raw);
 };
 
-const readDcId = (raw: Uint8Array): number => {
+const readDcId = (raw: Uint8Array) => {
   const dcId = raw[0] ?? 0;
   if (dcId < TELEGRAM_DC_MIN || dcId > TELEGRAM_DC_MAX) {
     throw new Error(`invalid Telegram session string: DC ${dcId}`);
@@ -70,13 +60,7 @@ const readDcId = (raw: Uint8Array): number => {
   return dcId;
 };
 
-const readPort = ({
-  raw,
-  offset,
-}: {
-  raw: Uint8Array;
-  offset: number;
-}): number => {
+const readPort = ({ raw, offset }: { raw: Uint8Array; offset: number }) => {
   const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
   const port = view.getUint16(offset, false);
   if (port < 1 || port > 65_535) {
@@ -85,13 +69,7 @@ const readPort = ({
   return port;
 };
 
-const readAuthKey = ({
-  raw,
-  offset,
-}: {
-  raw: Uint8Array;
-  offset: number;
-}): Uint8Array => {
+const readAuthKey = ({ raw, offset }: { raw: Uint8Array; offset: number }) => {
   const authKey = raw.slice(offset);
   if (authKey.length !== AUTH_KEY_BYTES) {
     throw new Error("invalid Telegram session string: bad auth key length");

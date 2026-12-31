@@ -5,7 +5,6 @@ import { MemoryStorage, createRegistry } from "@earendil-works/pi-durable";
 import type { IBridgeClient } from "../src/core/client.ts";
 import {
   NO_CAPABILITIES,
-  type IBridgeEventRow,
   type IBridgeStatus,
   type IWebhookEventPayload,
 } from "../src/core/types.ts";
@@ -39,9 +38,7 @@ const STATUS: IBridgeStatus = {
   events: [],
 };
 
-const createFakeClient = (
-  overrides: Partial<IBridgeClient> = {},
-): IBridgeClient => {
+const createFakeClient = (overrides: Partial<IBridgeClient> = {}) => {
   return {
     status: async () => STATUS,
     start: async () => STATUS,
@@ -77,9 +74,7 @@ const createFakeClient = (
   };
 };
 
-const createMessageEvent = (
-  overrides: Partial<IWebhookEventPayload> = {},
-): IBridgeEventRow => {
+const createMessageEvent = (overrides: Partial<IWebhookEventPayload> = {}) => {
   const payload: IWebhookEventPayload = {
     id: "m1",
     chat: "c1",

@@ -75,9 +75,7 @@ const createBridgeAttachment = ({
   };
 };
 
-export const formatBridgePayloadText = (
-  payload: IWebhookEventPayload,
-): string => {
+export const formatBridgePayloadText = (payload: IWebhookEventPayload) => {
   if (payload.kind === "text") return payload.body;
   if (payload.body.trim().length > 0) return payload.body;
   return `[${payload.kind}]`;
@@ -150,7 +148,7 @@ export const parseBridgeRawMessage = ({
   return createBridgeMessage({ payload, threadId, client });
 };
 
-const assertNoOutboundFiles = (message: unknown): void => {
+const assertNoOutboundFiles = (message: unknown) => {
   if (!isRecord(message)) return;
   const files = message.files;
   if (Array.isArray(files) && files.length > 0) {
@@ -164,7 +162,7 @@ const assertNoOutboundFiles = (message: unknown): void => {
 
 export const renderBridgePostableMessage = (
   message: AdapterPostableMessage,
-): string => {
+) => {
   if (typeof message === "string") return message;
   if (!isRecord(message)) {
     throw new BridgeUnsupportedError("card messages");
@@ -178,6 +176,6 @@ export const renderBridgePostableMessage = (
   throw new BridgeUnsupportedError("card messages");
 };
 
-export const renderBridgeEmoji = (emoji: EmojiValue | string): string => {
+export const renderBridgeEmoji = (emoji: EmojiValue | string) => {
   return typeof emoji === "string" ? emoji : emoji.toString();
 };

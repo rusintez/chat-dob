@@ -11,7 +11,7 @@ export type IBridgeThreadId = {
 
 const BRIDGE_ID_PATTERN = /^[A-Za-z0-9._-]+$/;
 
-const validateBridgeId = (bridgeId: string): void => {
+const validateBridgeId = (bridgeId: string) => {
   if (!BRIDGE_ID_PATTERN.test(bridgeId)) {
     throw new BridgeValidationError(
       `invalid bridge id: ${JSON.stringify(bridgeId)}`,
@@ -19,7 +19,7 @@ const validateBridgeId = (bridgeId: string): void => {
   }
 };
 
-const validateSegment = (value: string, label: string): void => {
+const validateSegment = (value: string, label: string) => {
   if (value.length === 0 || value.includes(":")) {
     throw new BridgeValidationError(
       `invalid ${label}: ${JSON.stringify(value)}`,
@@ -27,7 +27,7 @@ const validateSegment = (value: string, label: string): void => {
   }
 };
 
-const encodeBase64Url = (value: string): string => {
+const encodeBase64Url = (value: string) => {
   const bytes = new TextEncoder().encode(value);
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
@@ -37,7 +37,7 @@ const encodeBase64Url = (value: string): string => {
     .replace(/=+$/, "");
 };
 
-const decodeBase64Url = (value: string): string => {
+const decodeBase64Url = (value: string) => {
   if (value.length === 0) {
     throw new BridgeValidationError("invalid thread id: empty chat segment");
   }
@@ -55,7 +55,7 @@ const decodeBase64Url = (value: string): string => {
   return new TextDecoder().decode(bytes);
 };
 
-export const encodeBridgeThreadId = (thread: IBridgeThreadId): string => {
+export const encodeBridgeThreadId = (thread: IBridgeThreadId) => {
   validateBridgeId(thread.bridgeId);
   if (thread.driver === "wa") {
     if (thread.topicId !== undefined) {
@@ -125,7 +125,7 @@ export const decodeBridgeThreadId = (threadId: string): IBridgeThreadId => {
     : decodeTelegramThread({ bridgeId, parts });
 };
 
-export const getChannelIdFromBridgeThreadId = (threadId: string): string => {
+export const getChannelIdFromBridgeThreadId = (threadId: string) => {
   const thread = decodeBridgeThreadId(threadId);
   if (thread.driver === "wa") return encodeBridgeThreadId(thread);
   return encodeBridgeThreadId({

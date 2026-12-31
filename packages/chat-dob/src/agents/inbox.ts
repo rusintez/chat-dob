@@ -20,13 +20,13 @@ export type IBridgeInbox = {
   reset(): void;
 };
 
-const parseCursor = (raw: string | undefined): number => {
+const parseCursor = (raw: string | undefined) => {
   if (raw === undefined) return 0;
   const parsed = Number.parseInt(raw, 10);
   return Number.isFinite(parsed) ? parsed : 0;
 };
 
-const readCursor = (sql: ISql): number => {
+const readCursor = (sql: ISql) => {
   const rows = sql
     .exec<{ v: string }>("SELECT v FROM bridge_inbox WHERE k = ?", CURSOR_KEY)
     .toArray();
@@ -39,7 +39,7 @@ const writeCursor = ({
 }: {
   readonly sql: ISql;
   readonly cursor: number;
-}): void => {
+}) => {
   sql.exec(
     "INSERT OR REPLACE INTO bridge_inbox (k, v) VALUES (?, ?)",
     CURSOR_KEY,

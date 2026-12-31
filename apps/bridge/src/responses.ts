@@ -11,14 +11,14 @@ export type IErrorResponse = {
 const UNAVAILABLE_PATTERN =
   /not open|not connected|disconnected|connection closed|socket/i;
 
-export const isUnsupportedError = (error: unknown): boolean => {
+export const isUnsupportedError = (error: unknown) => {
   if (error instanceof BridgeUnsupportedError) return true;
   if (!(error instanceof Error)) return false;
   if (error.name === "BridgeUnsupportedError") return true;
   return error.message.startsWith("bridge driver does not support");
 };
 
-export const isConnectionError = (error: unknown): boolean => {
+export const isConnectionError = (error: unknown) => {
   if (!(error instanceof Error)) return false;
   return (
     UNAVAILABLE_PATTERN.test(error.name) ||

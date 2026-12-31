@@ -1,8 +1,6 @@
-const isRecord = (value: unknown): value is Record<string, unknown> => {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-};
+import { isRecord } from "../core/utils.ts";
 
-const collectText = (content: unknown, parts: string[]): void => {
+const collectText = (content: unknown, parts: string[]) => {
   if (!Array.isArray(content)) return;
   for (const item of content) {
     if (
@@ -16,9 +14,7 @@ const collectText = (content: unknown, parts: string[]): void => {
 };
 
 /** Extract assistant text content from a transcript entry's model messages. */
-export const extractAssistantText = (
-  model: readonly unknown[] | undefined,
-): string => {
+export const extractAssistantText = (model: readonly unknown[] | undefined) => {
   if (!model) return "";
   const parts: string[] = [];
   for (const message of model) {

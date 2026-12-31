@@ -22,14 +22,7 @@ export type IDeliveryResult = {
   readonly error: string | null;
 };
 
-type IDeliverOutcome = {
-  readonly delivered: number;
-};
-
-const createFailure = (
-  status: number | null,
-  error: string,
-): IDeliveryResult => {
+const createFailure = (status: number | null, error: string) => {
   return { ok: false, status, error };
 };
 
@@ -66,12 +59,12 @@ export const deliverWebhookBatch = async ({
   }
 };
 
-export const getWebhookRetryDelayMs = (attempts: number): number => {
+export const getWebhookRetryDelayMs = (attempts: number) => {
   const exponent = Math.max(0, Math.min(attempts, 10));
   return Math.min(MAX_BACKOFF_MS, 1_000 * 2 ** exponent);
 };
 
-const isDue = (hook: IBridgeWebhookRow, now: number): boolean => {
+const isDue = (hook: IBridgeWebhookRow, now: number) => {
   return hook.nextAttemptAt === null || hook.nextAttemptAt <= now;
 };
 
@@ -93,7 +86,7 @@ const markDelivered = ({
   id: string;
   cursor: number;
   now: number;
-}): void => {
+}) => {
   updateWebhookDelivery({
     sql,
     id,
@@ -117,7 +110,7 @@ const markFailed = ({
   hook: IBridgeWebhookRow;
   now: number;
   error: string | null;
-}): void => {
+}) => {
   const attempts = hook.attempts + 1;
   updateWebhookDelivery({
     sql,
@@ -138,7 +131,7 @@ const deliverToWebhook = async ({
 }: {
   config: IDeliveryConfig;
   hook: IBridgeWebhookRow;
-}): Promise<IDeliverOutcome> => {
+}) => {
   const { sql, bridgeId, driver, fetchImpl, now } = config;
   const kinds = hook.kinds.length > 0 ? hook.kinds : undefined;
   const events = listEventsPage({
@@ -176,7 +169,7 @@ export const flushWebhooks = async ({
   driver: string;
   fetchImpl?: IFetchLike | undefined;
   now?: number | undefined;
-}): Promise<number> => {
+}) => {
   const config: IDeliveryConfig = { sql, bridgeId, driver, fetchImpl, now };
   const due = listWebhooks({ sql }).filter((hook) => isDue(hook, now));
   const outcomes = await Promise.all(

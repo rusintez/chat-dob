@@ -19,7 +19,7 @@ const createFakeFetch = (
   return { impl, calls };
 };
 
-const createJsonResponse = (body: unknown, status = 200): Response => {
+const createJsonResponse = (body: unknown, status = 200) => {
   return new Response(JSON.stringify(body), {
     status,
     headers: { "content-type": "application/json" },

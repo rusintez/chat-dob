@@ -69,9 +69,7 @@ export class MediaExpiredError extends Error {
   }
 }
 
-const findMediaContent = (
-  content: proto.IMessage,
-): { readonly kind: IWaMediaKind; readonly media: IMediaContent } | null => {
+const findMediaContent = (content: proto.IMessage) => {
   const type = getContentType(content);
   if (!type) return null;
   const lookup = MEDIA_LOOKUPS[type];
@@ -80,14 +78,12 @@ const findMediaContent = (
   return media ? { kind: lookup.kind, media } : null;
 };
 
-const encodeKeyBase64 = (
-  value: Uint8Array | null | undefined,
-): string | null => {
+const encodeKeyBase64 = (value: Uint8Array | null | undefined) => {
   if (!value || value.length === 0) return null;
   return Buffer.from(value).toString("base64");
 };
 
-const getSize = (value: unknown): number | null => {
+const getSize = (value: unknown) => {
   if (typeof value === "number") return Number.isFinite(value) ? value : null;
   if (typeof value === "object" && value !== null && "toNumber" in value) {
     const toNumber = value.toNumber;
@@ -99,13 +95,7 @@ const getSize = (value: unknown): number | null => {
   return null;
 };
 
-const getMediaLocation = (
-  media: IMediaContent,
-): {
-  readonly mediaKey: string;
-  readonly directPath: string | null;
-  readonly url: string | null;
-} | null => {
+const getMediaLocation = (media: IMediaContent) => {
   const mediaKey = encodeKeyBase64(media.mediaKey);
   const directPath = media.directPath ?? null;
   const url = media.url ?? null;
@@ -126,7 +116,7 @@ const buildDraft = ({
   };
   found: { readonly kind: IWaMediaKind; readonly media: IMediaContent };
   ts: number;
-}): IBridgeMediaDraft | null => {
+}) => {
   const location = getMediaLocation(found.media);
   if (!location) return null;
   return {
@@ -142,19 +132,12 @@ const buildDraft = ({
   };
 };
 
-const getParticipant = (message: WAMessage): string | null => {
+const getParticipant = (message: WAMessage) => {
   const participant = message.key?.participant ?? message.participant;
   return participant ? jidNormalizedUser(participant) : null;
 };
 
-const getMessageIdentity = (
-  message: WAMessage,
-): {
-  readonly chat: string;
-  readonly messageId: string;
-  readonly fromMe: boolean;
-  readonly participant: string | null;
-} | null => {
+const getMessageIdentity = (message: WAMessage) => {
   const jid = message.key?.remoteJid;
   const id = message.key?.id;
   if (!jid || !id) return null;
@@ -187,7 +170,7 @@ export const createMediaWorkflowId = async ({
 }: {
   chat: string;
   messageId: string;
-}): Promise<string> => {
+}) => {
   const data = new TextEncoder().encode(`${chat}:${messageId}`);
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
   const hex = Array.from(digest)
@@ -196,11 +179,11 @@ export const createMediaWorkflowId = async ({
   return `media-${hex.slice(0, 32)}`;
 };
 
-const sanitizePart = (value: string): string => {
+const sanitizePart = (value: string) => {
   return value.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 100) || "unknown";
 };
 
-const getExtensionFor = (job: IBridgeMediaJob): string => {
+const getExtensionFor = (job: IBridgeMediaJob) => {
   const dot = job.fileName?.lastIndexOf(".") ?? -1;
   if (job.fileName && dot > 0) {
     return sanitizePart(job.fileName.slice(dot + 1).toLowerCase());
@@ -208,17 +191,17 @@ const getExtensionFor = (job: IBridgeMediaJob): string => {
   return job.mime ? (EXT_BY_MIME[job.mime.toLowerCase()] ?? "") : "";
 };
 
-export const getMediaObjectKey = (job: IBridgeMediaJob): string => {
+export const getMediaObjectKey = (job: IBridgeMediaJob) => {
   const ext = getExtensionFor(job);
   const suffix = ext ? `.${ext}` : "";
   return `media/${sanitizePart(job.chat)}/${sanitizePart(job.messageId)}${suffix}`;
 };
 
-const isWhatsAppHost = (hostname: string): boolean => {
+const isWhatsAppHost = (hostname: string) => {
   return hostname === "whatsapp.net" || hostname.endsWith(".whatsapp.net");
 };
 
-const parseTrustedUrl = (value: string): URL | null => {
+const parseTrustedUrl = (value: string) => {
   try {
     const url = new URL(value);
     if (
@@ -249,7 +232,7 @@ export const resolveMediaUrl = (
   return job.url ? parseTrustedUrl(job.url) : null;
 };
 
-const fetchMedia = async (url: URL, redirects = 0): Promise<Response> => {
+const fetchMedia = async (url: URL, redirects = 0) => {
   const response = await fetch(url, {
     headers: { Origin: "https://web.whatsapp.com" },
     redirect: "manual",
@@ -270,7 +253,7 @@ type IDecryptKeys = {
   readonly macKey: Uint8Array;
 };
 
-const getMediaInfo = (kind: IBridgeMediaKind): string => {
+const getMediaInfo = (kind: IBridgeMediaKind) => {
   const info = MEDIA_INFO[kind];
   if (!info) throw new Error(`unsupported media kind: ${kind}`);
   return info;
@@ -279,7 +262,7 @@ const getMediaInfo = (kind: IBridgeMediaKind): string => {
 const deriveMediaKeys = async (
   mediaKey: Uint8Array,
   kind: IBridgeMediaKind,
-): Promise<IDecryptKeys> => {
+) => {
   const base = await crypto.subtle.importKey("raw", mediaKey, "HKDF", false, [
     "deriveBits",
   ]);
@@ -298,7 +281,7 @@ const deriveMediaKeys = async (
   };
 };
 
-const concatBytes = (a: Uint8Array, b: Uint8Array): Uint8Array => {
+const concatBytes = (a: Uint8Array, b: Uint8Array) => {
   const out = new Uint8Array(a.length + b.length);
   out.set(a);
   out.set(b, a.length);
@@ -311,7 +294,7 @@ type IDecryptState = {
   pending: Uint8Array;
 };
 
-const createDecryptState = (keys: IDecryptKeys): IDecryptState => {
+const createDecryptState = (keys: IDecryptKeys) => {
   return {
     hmac: createHmac("sha256", keys.macKey).update(keys.iv),
     decipher: createDecipheriv("aes-256-cbc", keys.cipherKey, keys.iv),
@@ -325,7 +308,7 @@ const feedDecrypt = ({
 }: {
   state: IDecryptState;
   chunk: Uint8Array;
-}): Uint8Array | null => {
+}) => {
   const combined = concatBytes(state.pending, chunk);
   if (combined.length <= MAC_LENGTH) {
     state.pending = combined;
@@ -338,7 +321,7 @@ const feedDecrypt = ({
   return out.length ? new Uint8Array(out) : null;
 };
 
-const finishDecrypt = (state: IDecryptState): Uint8Array | null => {
+const finishDecrypt = (state: IDecryptState) => {
   if (state.pending.length !== MAC_LENGTH) {
     throw new Error("media file too short");
   }
@@ -358,7 +341,7 @@ const decryptStream = ({
   body: ReadableStream<Uint8Array>;
   keys: IDecryptKeys;
   maxBytes: number;
-}): ReadableStream<Uint8Array> => {
+}) => {
   const state = createDecryptState(keys);
   let total = 0;
   return body.pipeThrough(
@@ -417,6 +400,6 @@ export const openMediaStream = async (
   });
 };
 
-const isExpiredStatus = (status: number): boolean => {
+const isExpiredStatus = (status: number) => {
   return status === 403 || status === 404 || status === 410;
 };

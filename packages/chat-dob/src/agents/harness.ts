@@ -98,7 +98,7 @@ const readSettledAnswer = async ({
     ReturnType<Awaited<ReturnType<Conversation["submit"]>>["wait"]>
   >;
   readonly context: IBridgeHarnessContext;
-}): Promise<string> => {
+}) => {
   if (settled.status !== "done" || settled.type !== "input") return "";
   const entry = await root.commit(
     (tx) => tx.entry(AssistantEntry, settled.answer),
@@ -117,7 +117,7 @@ const deliverBridgeEvents = async ({
   readonly root: Conversation;
   readonly client: IBridgeClient;
   readonly context: IBridgeHarnessContext;
-}): Promise<number> => {
+}) => {
   let delivered = 0;
   await events.reduce<Promise<void>>(async (previous, event) => {
     await previous;
@@ -162,9 +162,7 @@ export const createBridgeHarness = async (
   const inbox = options.inbox;
   const deliver = (events: readonly IBridgeEventRow[]) =>
     deliverBridgeEvents({ events, root, client: options.client, context });
-  const poll = async (
-    pollOptions: IBridgePollOptions = {},
-  ): Promise<IBridgePollResult> => {
+  const poll = async (pollOptions: IBridgePollOptions = {}) => {
     if (!inbox) throw new Error("createBridgeHarness requires an inbox");
     const page = await inbox.poll({
       client: options.client,

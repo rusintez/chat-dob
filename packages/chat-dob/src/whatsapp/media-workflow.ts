@@ -19,7 +19,7 @@ export type IWaMediaWorkflowResult = {
   readonly error: string | null;
 };
 
-const getBridgeName = (env: IWaWorkflowEnv): string => {
+const getBridgeName = (env: IWaWorkflowEnv) => {
   const name = env.BRIDGE_ID?.trim();
   return name ? name : "default";
 };
@@ -40,7 +40,7 @@ const reportMedia = async ({
   env: IWaWorkflowEnv;
   job: IBridgeMediaJob;
   report: IMediaReport;
-}): Promise<void> => {
+}) => {
   try {
     await env.WA_SYNC.get(
       env.WA_SYNC.idFromName(getBridgeName(env)),
@@ -67,7 +67,7 @@ const buildPutBody = async ({
 }: {
   stream: ReadableStream<Uint8Array>;
   size: number | null;
-}): Promise<ReadableStream<Uint8Array> | Uint8Array> => {
+}) => {
   if (size !== null && size > 0) {
     const fixed = new FixedLengthStream(size);
     // FixedLengthStream errors its readable half if the stream does not match

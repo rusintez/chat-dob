@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import { createApp } from "../src/routes.ts";
+import { createApp } from "../src/app.ts";
 import {
   createFakeBucket,
   createFakeEnv,

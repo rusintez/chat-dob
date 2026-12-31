@@ -1,6 +1,7 @@
 import qrGenerator from "qrcode-generator";
 
-export const renderQrSvg = (value: string): string => {
+/** Render any string (pairing payload, `tg://` URL) as a scalable SVG QR. */
+export const renderQrSvg = (value: string) => {
   const code = qrGenerator(0, "M");
   code.addData(value);
   code.make();

@@ -1,37 +1,17 @@
-import type { IWebhookEventPayload } from "./types.ts";
+import type {
+  IBridgeEventRow,
+  IBridgeWebhookBatch,
+  IWebhookEventPayload,
+} from "./types.ts";
+import {
+  isBoolean,
+  isNullableString,
+  isNumber,
+  isRecord,
+  isString,
+} from "./utils.ts";
 
-type IMessageCore = {
-  readonly id: string;
-  readonly chat: string;
-  readonly ts: number;
-  readonly fromMe: boolean;
-  readonly kind: string;
-  readonly body: string;
-};
-
-const isRecord = (value: unknown): value is Record<string, unknown> => {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-};
-
-const isString = (value: unknown): value is string => {
-  return typeof value === "string";
-};
-
-const isNumber = (value: unknown): value is number => {
-  return typeof value === "number";
-};
-
-const isBoolean = (value: unknown): value is boolean => {
-  return typeof value === "boolean";
-};
-
-const isNullableString = (value: unknown): value is string | null => {
-  return value === null || typeof value === "string";
-};
-
-const parseMessageCore = (
-  value: Record<string, unknown>,
-): IMessageCore | null => {
+const parseMessageCore = (value: Record<string, unknown>) => {
   const { id, chat, ts, kind, body, fromMe } = value;
   if (!isString(id) || !isString(chat)) return null;
   if (!isNumber(ts) || !isString(kind)) return null;
@@ -68,4 +48,31 @@ export const parseMessageRef = (
     id: typeof value.id === "string" ? value.id : null,
     sentByBridge: value.sentByBridge === true,
   };
+};
+
+const parseBridgeEventRow = (value: unknown) => {
+  if (!isRecord(value)) return null;
+  const { seq, ts, kind, chat, sender, summary, payload } = value;
+  if (typeof seq !== "number" || typeof ts !== "number") return null;
+  if (typeof kind !== "string" || typeof summary !== "string") return null;
+  if (!isNullableString(chat) || !isNullableString(sender)) return null;
+  return { seq, ts, kind, chat, sender, summary, payload };
+};
+
+/** Validate a webhook delivery batch posted by the bridge. */
+export const parseBridgeWebhookBatch = (
+  value: unknown,
+): IBridgeWebhookBatch | null => {
+  if (!isRecord(value)) return null;
+  if (typeof value.bridgeId !== "string" || typeof value.driver !== "string") {
+    return null;
+  }
+  if (!Array.isArray(value.events)) return null;
+  const events: IBridgeEventRow[] = [];
+  for (const item of value.events) {
+    const row = parseBridgeEventRow(item);
+    if (!row) return null;
+    events.push(row);
+  }
+  return { bridgeId: value.bridgeId, driver: value.driver, events };
 };

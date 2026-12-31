@@ -14,7 +14,7 @@ export const isOwnTarget = ({
   sql: ISql;
   chat: string;
   id: string;
-}): boolean => {
+}) => {
   const row = getMessageRow({ sql, chat, id });
   if (row) return row.fromMe;
   return isOutbound({ sql, chat, id });

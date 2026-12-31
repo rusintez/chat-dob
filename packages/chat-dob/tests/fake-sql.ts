@@ -2,19 +2,14 @@ import { DatabaseSync } from "node:sqlite";
 
 import type { ISql, ISqlRow } from "../src/core/sql.ts";
 
-type IBinding = string | number | null;
-
-const createBinding = (value: unknown): IBinding => {
+const createBinding = (value: unknown) => {
   if (value === null || typeof value === "string") return value;
   if (typeof value === "number") return value;
   if (typeof value === "boolean") return value ? 1 : 0;
   throw new TypeError(`unsupported sqlite binding: ${typeof value}`);
 };
 
-const createCursor = <T extends ISqlRow>(
-  rows: T[],
-  rowsWritten: number,
-): SqlStorageCursor<T> => {
+const createCursor = <T extends ISqlRow>(rows: T[], rowsWritten: number) => {
   let index = 0;
   // Tests only read through toArray(); the cursor is an abstract class in
   // workers-types, so the remaining members are stubs.
@@ -40,7 +35,7 @@ const createCursor = <T extends ISqlRow>(
   } as unknown as SqlStorageCursor<T>;
 };
 
-const isReadQuery = (query: string): boolean => {
+const isReadQuery = (query: string) => {
   return /^\s*(?:select|with|pragma)\b/i.test(query);
 };
 

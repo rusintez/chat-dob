@@ -12,7 +12,7 @@ export const equalTokens = ({
 }: {
   readonly left: string;
   readonly right: string;
-}): boolean => {
+}) => {
   const max = Math.max(left.length, right.length);
   let diff = left.length ^ right.length;
   for (let index = 0; index < max; index += 1) {
@@ -23,7 +23,7 @@ export const equalTokens = ({
   return diff === 0;
 };
 
-export const parseBearer = (header: string | undefined): string | null => {
+export const parseBearer = (header: string | undefined) => {
   if (!header) return null;
   const match = /^Bearer +(.+)$/i.exec(header.trim());
   if (!match) return null;
@@ -31,7 +31,7 @@ export const parseBearer = (header: string | undefined): string | null => {
   return token.length > 0 ? token : null;
 };
 
-export const isAuthOpen = (env: IEnv): boolean => {
+export const isAuthOpen = (env: IEnv) => {
   return (env.BRIDGE_TOKEN ?? "").trim().length === 0;
 };
 
@@ -41,7 +41,7 @@ export const isAuthorized = ({
 }: {
   readonly env: IEnv;
   readonly header: string | undefined;
-}): boolean => {
+}) => {
   if (isAuthOpen(env)) return true;
   const expected = (env.BRIDGE_TOKEN ?? "").trim();
   const provided = parseBearer(header);
@@ -49,7 +49,7 @@ export const isAuthorized = ({
   return equalTokens({ left: provided, right: expected });
 };
 
-export const isPublicPath = (path: string): boolean => {
+export const isPublicPath = (path: string) => {
   return PUBLIC_PATHS.includes(path);
 };
 

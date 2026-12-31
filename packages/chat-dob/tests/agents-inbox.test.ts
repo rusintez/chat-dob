@@ -31,9 +31,7 @@ const STATUS: IBridgeStatus = {
   events: [],
 };
 
-const createFakeClient = (
-  overrides: Partial<IBridgeClient> = {},
-): IBridgeClient => {
+const createFakeClient = (overrides: Partial<IBridgeClient> = {}) => {
   return {
     status: async () => STATUS,
     start: async () => STATUS,

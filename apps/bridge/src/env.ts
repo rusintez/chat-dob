@@ -88,7 +88,7 @@ export type IEnv = {
 
 export const DEFAULT_BRIDGE_ID = "default";
 
-export const resolveBridgeId = (env: IEnv): string => {
+export const resolveBridgeId = (env: IEnv) => {
   const id = env.BRIDGE_ID?.trim();
   return id ? id : DEFAULT_BRIDGE_ID;
 };

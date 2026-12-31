@@ -23,12 +23,12 @@ export type ITgErrorInfo = {
   readonly seconds: number | null;
 };
 
-const readField = (value: unknown, key: string): unknown => {
+const readField = (value: unknown, key: string) => {
   if (typeof value !== "object" || value === null) return undefined;
   return (value as Record<string, unknown>)[key];
 };
 
-const readErrorText = (error: unknown): string => {
+const readErrorText = (error: unknown) => {
   const explicit = readField(error, "text");
   if (typeof explicit === "string") return explicit;
   if (error instanceof Error) return error.message;
@@ -42,7 +42,7 @@ const readErrorText = (error: unknown): string => {
   }
 };
 
-const readSeconds = (error: unknown, text: string): number | null => {
+const readSeconds = (error: unknown, text: string) => {
   const raw = readField(error, "seconds");
   if (typeof raw === "number" && Number.isFinite(raw)) return raw;
   const match = FLOOD_SECONDS.exec(text);

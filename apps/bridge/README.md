@@ -136,6 +136,22 @@ driver from the `x-chat-dob-driver` header, `?driver=wa|tg`, or
 `BRIDGE_DRIVER`. Invalid selector values return 400; unknown `/api/<name>/*`
 namespaces return 404 `{ "error": "unknown driver" }`.
 
+Routes are chained Hono sub-apps, so the exported `IAppType` drives a typed
+Hono RPC client:
+
+```ts
+import { hc } from "hono/client";
+import type { IAppType } from "./src/app.ts";
+
+const client = hc<IAppType>("https://your-worker.workers.dev", {
+  headers: { authorization: `Bearer ${token}` },
+});
+const status = await client.api.whatsapp.status.$get();
+await client.api.telegram.send.$post({
+  json: { to: "tg:-100...", text: "hi" },
+});
+```
+
 HTML shells (no data embedded; safe to load without a token):
 
 - `GET /` — status, start/stop, token input

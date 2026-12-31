@@ -3,7 +3,7 @@ import { describe, expect, it } from "bun:test";
 import { createTgSessionStorage } from "../src/telegram/session-storage.ts";
 import { createFakeSql } from "./fake-sql.ts";
 
-const createBytes = (...values: number[]): Uint8Array => {
+const createBytes = (...values: number[]) => {
   return new Uint8Array(values);
 };
 

@@ -2,7 +2,7 @@ import type { UserFacingSocketConfig } from "baileys";
 
 export type IBaileysLogger = NonNullable<UserFacingSocketConfig["logger"]>;
 
-const createLogger = (): IBaileysLogger => {
+const createLogger = () => {
   return {
     level: "silent",
     child: () => createLogger(),

@@ -66,9 +66,41 @@ function createClient({ baseUrl }: IOptions): IBridgeClient {
 - Arrow `const`s are not hoisted: define a helper before any module-level code
   that calls it (calls inside another function body are fine). Inline callbacks
   and object-literal methods stay as they are.
+- **Prefer inferred return types.** Omit the return annotation when TypeScript
+  infers the same type from the body (`const readLimit = (c: IContext) => ...`).
+  Keep an explicit return type only when inference loses intent:
+  - type predicates and assertions (`value is IRecord`, `asserts ...`)
+  - recursive functions
+  - discriminated union returns whose literal `kind` must narrow
+    (`IPathDriver` in `apps/bridge/src/middleware.ts`)
+  - functions returning object literals with literal-union fields when callers
+    rely on the named contract for contextual typing (e.g. mapping helpers
+    returning `ITgMediaInput`)
+  - exported contract functions whose named return type is part of the API
+    (`createBridgeClient` returns `IBridgeClient`)
+  - Hono route factories: **never** annotate them as `Hono<Env>`; the inferred
+    type carries the route schema that makes `hc<IAppType>` strongly typed.
 - **Assertions**: prefer `node:assert/strict` for internal invariants. Keep a
   typed `throw` when the error type is part of the contract
   (`BridgeUnsupportedError`).
+
+## Modules and helpers
+
+- **Deep modules over wide surfaces.** A file exposes a narrow entry point and
+  keeps its helpers private. Export only what another module or a test needs;
+  do not re-export an internal helper just because it exists.
+- **Shared helpers live in dedicated helper/util files**, not copy-pasted
+  across modules: `packages/chat-dob/src/core/utils.ts` holds value guards for
+  the SDK (not re-exported from the package index), `core/payload.ts` owns the
+  shared webhook batch parser, `core/qr.ts` owns QR SVG rendering, and
+  `apps/bridge/src/{http,middleware,utils}.ts` own the app's shared HTTP
+  plumbing. Delete a local duplicate and import the helper instead.
+- **Hono apps are built by chaining routes** (`.get(...).post(...).route(...)`).
+  Sub-app factories in `apps/bridge/src/routes/*.ts` return the chained `Hono`
+  instance without a return annotation, and `app.ts` composes them with
+  `.route(...)`. Export `type IAppType = ReturnType<typeof createApp>` so
+  callers can use `hc<IAppType>` with typed paths; never register routes
+  imperatively through `app.get(...)` loops or helpers.
 
 ## Argument shapes
 

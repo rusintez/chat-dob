@@ -7,11 +7,7 @@ import {
   type WAMessage,
 } from "baileys";
 
-import type {
-  IBridgeEventDraft,
-  IBridgeMessageRow,
-  IWebhookEventPayload,
-} from "../core/types.ts";
+import type { IBridgeEventDraft, IBridgeMessageRow } from "../core/types.ts";
 import { describeError, getStatusCode } from "./connection-policy.ts";
 import { mapMessageRow } from "./message-format.ts";
 
@@ -94,11 +90,11 @@ const HANDLED_EVENTS = new Set([
   "call",
 ]);
 
-const truncate = (text: string, max = MAX_SUMMARY): string => {
+const truncate = (text: string, max = MAX_SUMMARY) => {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 };
 
-const describeObject = (value: object): string => {
+const describeObject = (value: object) => {
   if (value instanceof Uint8Array) return `[bytes ${value.byteLength}]`;
   if (value instanceof Date) return value.toISOString();
   try {
@@ -108,7 +104,7 @@ const describeObject = (value: object): string => {
   }
 };
 
-const describe = (value: unknown): string => {
+const describe = (value: unknown) => {
   if (typeof value === "string") return value;
   if (value === null || value === undefined || typeof value !== "object") {
     return String(value);
@@ -116,10 +112,7 @@ const describe = (value: unknown): string => {
   return describeObject(value);
 };
 
-const summarizeFields = (
-  record: object,
-  skip: readonly string[] = [],
-): string => {
+const summarizeFields = (record: object, skip: readonly string[] = []) => {
   const parts: string[] = [];
   for (const [key, value] of Object.entries(record)) {
     if (value === undefined || skip.includes(key)) continue;
@@ -128,22 +121,22 @@ const summarizeFields = (
   return parts.length ? parts.join(", ") : "updated";
 };
 
-const normalizeJid = (value: string | null | undefined): string | null => {
+const normalizeJid = (value: string | null | undefined) => {
   if (!value) return null;
   return jidNormalizedUser(value);
 };
 
-const getChatFromKey = (key: IKeyLike | null | undefined): string | null => {
+const getChatFromKey = (key: IKeyLike | null | undefined) => {
   return normalizeJid(key?.remoteJid);
 };
 
-const getSenderFromKey = (key: IKeyLike | null | undefined): string | null => {
+const getSenderFromKey = (key: IKeyLike | null | undefined) => {
   if (!key) return null;
   if (key.fromMe) return "me";
   return normalizeJid(key.participant ?? key.remoteJid);
 };
 
-const addEvent = (out: IBridgeEventDraft[], input: IEventInput): void => {
+const addEvent = (out: IBridgeEventDraft[], input: IEventInput) => {
   out.push({
     ts: input.ts,
     kind: input.kind,
@@ -154,15 +147,13 @@ const addEvent = (out: IBridgeEventDraft[], input: IEventInput): void => {
   });
 };
 
-const summarizeConnectionClose = (update: Partial<ConnectionState>): string => {
+const summarizeConnectionClose = (update: Partial<ConnectionState>) => {
   const code = getStatusCode(update.lastDisconnect?.error);
   const label = code === undefined ? "close" : `close (${code})`;
   return `${label}: ${describeError(update.lastDisconnect?.error)}`;
 };
 
-const summarizeConnectionFlags = (
-  update: Partial<ConnectionState>,
-): string | null => {
+const summarizeConnectionFlags = (update: Partial<ConnectionState>) => {
   const flags: string[] = [];
   if (update.isNewLogin) flags.push("new login");
   if (update.receivedPendingNotifications) {
@@ -171,9 +162,7 @@ const summarizeConnectionFlags = (
   return flags.length ? flags.join(", ") : null;
 };
 
-const summarizeConnection = (
-  update: Partial<ConnectionState>,
-): string | null => {
+const summarizeConnection = (update: Partial<ConnectionState>) => {
   if (update.connection === "open") return "open";
   if (update.connection === "close") return summarizeConnectionClose(update);
   return update.connection ?? summarizeConnectionFlags(update);
@@ -183,7 +172,7 @@ const pushConnection = (
   out: IBridgeEventDraft[],
   events: Partial<BaileysEventMap>,
   now: number,
-): void => {
+) => {
   const update = events["connection.update"];
   if (!update) return;
   if (typeof update.qr === "string") {
@@ -197,7 +186,7 @@ const pushHistory = (
   out: IBridgeEventDraft[],
   events: Partial<BaileysEventMap>,
   now: number,
-): void => {
+) => {
   const history = events["messaging-history.set"];
   if (history) {
     const summary = `chunk: ${history.messages.length} msgs, ${history.chats.length} chats, ${history.contacts.length} contacts, progress ${history.progress ?? "-"}`;
@@ -218,7 +207,7 @@ const pushLidMapping = (
   out: IBridgeEventDraft[],
   events: Partial<BaileysEventMap>,
   now: number,
-): void => {
+) => {
   const mapping = events["lid-mapping.update"];
   if (!mapping) return;
   addEvent(out, {
@@ -230,28 +219,18 @@ const pushLidMapping = (
   });
 };
 
-const getMessageContentType = (message: WAMessage): string => {
+const getMessageContentType = (message: WAMessage) => {
   if (!message.message) return "empty";
   return getContentType(message.message) ?? "unknown";
 };
 
-const getMessageSender = (message: WAMessage, chat: string): string | null => {
+const getMessageSender = (message: WAMessage, chat: string) => {
   if (message.key?.fromMe) return "me";
   if (!chat.endsWith("@g.us")) return chat;
   return normalizeJid(message.key?.participant ?? message.participant);
 };
 
-type IUpsertSummary = {
-  readonly chat: string;
-  readonly sender: string | null;
-  readonly summary: string;
-  readonly row: IBridgeMessageRow | null;
-};
-
-const formatUpsertBody = (
-  row: IBridgeMessageRow | null,
-  type: string,
-): string => {
+const formatUpsertBody = (row: IBridgeMessageRow | null, type: string) => {
   return row ? `[${row.kind}] ${row.body}` : `[${type}]`;
 };
 
@@ -259,11 +238,11 @@ const resolveUpsertSender = (
   message: WAMessage,
   row: IBridgeMessageRow | null,
   chat: string,
-): string | null => {
+) => {
   return row?.sender ?? getMessageSender(message, chat);
 };
 
-const summarizeUpsertMessage = (message: WAMessage): IUpsertSummary | null => {
+const summarizeUpsertMessage = (message: WAMessage) => {
   const type = getMessageContentType(message);
   if (type === "reactionMessage") return null;
   const row = mapMessageRow(message);
@@ -277,27 +256,18 @@ const summarizeUpsertMessage = (message: WAMessage): IUpsertSummary | null => {
   };
 };
 
-const getMessageId = (
-  row: IBridgeMessageRow | null,
-  message: WAMessage,
-): string => {
+const getMessageId = (row: IBridgeMessageRow | null, message: WAMessage) => {
   if (row) return row.id;
   const key = message.key;
   return key?.id ?? "";
 };
 
-const getMessageTs = (
-  row: IBridgeMessageRow | null,
-  message: WAMessage,
-): number => {
+const getMessageTs = (row: IBridgeMessageRow | null, message: WAMessage) => {
   if (row) return row.ts;
   return Number(message.messageTimestamp ?? 0);
 };
 
-const isMessageFromMe = (
-  row: IBridgeMessageRow | null,
-  message: WAMessage,
-): boolean => {
+const isMessageFromMe = (row: IBridgeMessageRow | null, message: WAMessage) => {
   if (row) return row.fromMe;
   const key = message.key;
   return Boolean(key?.fromMe);
@@ -311,7 +281,7 @@ const isSentByBridge = ({
   chat: string;
   id: string;
   lookup: IOutboundLookup | undefined;
-}): boolean => {
+}) => {
   if (!id || !lookup) return false;
   return lookup({ chat, id });
 };
@@ -328,7 +298,7 @@ const createMessagePayload = ({
   chat: string;
   sender: string | null;
   lookup: IOutboundLookup | undefined;
-}): IWebhookEventPayload => {
+}) => {
   const id = getMessageId(row, message);
   return {
     id,
@@ -347,7 +317,7 @@ const pushMessagesUpsert = (
   events: Partial<BaileysEventMap>,
   now: number,
   lookup: IOutboundLookup | undefined,
-): void => {
+) => {
   const upsert = events["messages.upsert"];
   if (!upsert) return;
   for (const message of upsert.messages) {
@@ -370,18 +340,12 @@ const pushMessagesUpsert = (
   }
 };
 
-const describeMessageUpdate = (update: Partial<WAMessage>): string => {
+const describeMessageUpdate = (update: Partial<WAMessage>) => {
   const fields = Object.keys(update).filter((key) => key !== "status");
   const status = update.status;
   if (status === undefined) return fields.join(", ") || "updated";
   const rest = fields.length ? ` ${fields.join(", ")}` : "";
   return `status=${status}${rest}`;
-};
-
-type IMessageRefPayload = {
-  readonly id: string;
-  readonly chat: string;
-  readonly sentByBridge: boolean;
 };
 
 const createRefPayload = ({
@@ -392,7 +356,7 @@ const createRefPayload = ({
   id: string | null | undefined;
   chat: string | null;
   lookup: IOutboundLookup | undefined;
-}): IMessageRefPayload | undefined => {
+}) => {
   if (!id || !chat) return undefined;
   return { id, chat, sentByBridge: lookup ? lookup({ chat, id }) : false };
 };
@@ -402,7 +366,7 @@ const pushMessageUpdates = (
   events: Partial<BaileysEventMap>,
   now: number,
   lookup: IOutboundLookup | undefined,
-): void => {
+) => {
   const updates = events["messages.update"];
   if (!updates) return;
   for (const item of updates) {
@@ -424,7 +388,7 @@ const pushMessageDeletes = (
   events: Partial<BaileysEventMap>,
   now: number,
   lookup: IOutboundLookup | undefined,
-): void => {
+) => {
   const deletion = events["messages.delete"];
   if (!deletion) return;
   if ("all" in deletion) {
@@ -454,7 +418,7 @@ const pushMessageReactions = (
   events: Partial<BaileysEventMap>,
   now: number,
   lookup: IOutboundLookup | undefined,
-): void => {
+) => {
   const reactions = events["messages.reaction"];
   if (!reactions) return;
   for (const item of reactions) {
@@ -477,7 +441,7 @@ const pushMessageMedia = (
   events: Partial<BaileysEventMap>,
   now: number,
   lookup: IOutboundLookup | undefined,
-): void => {
+) => {
   const updates = events["messages.media-update"];
   if (!updates) return;
   for (const item of updates) {
@@ -496,7 +460,7 @@ const pushMessageMedia = (
   }
 };
 
-const getReceiptState = (receipt: proto.IUserReceipt): string => {
+const getReceiptState = (receipt: proto.IUserReceipt) => {
   if (receipt.playedTimestamp) return "played";
   if (receipt.readTimestamp) return "read";
   if (receipt.receiptTimestamp) return "delivered";
@@ -507,7 +471,7 @@ const pushReceipts = (
   out: IBridgeEventDraft[],
   events: Partial<BaileysEventMap>,
   now: number,
-): void => {
+) => {
   const receipts = events["message-receipt.update"];
   if (!receipts) return;
   for (const item of receipts) {
@@ -521,13 +485,13 @@ const pushReceipts = (
   }
 };
 
-const getPresenceKind = (presence: string): string => {
+const getPresenceKind = (presence: string) => {
   if (presence === "composing") return "typing";
   if (presence === "recording") return "recording";
   return "presence";
 };
 
-const getPresenceDetail = (data: IPresenceLike): string => {
+const getPresenceDetail = (data: IPresenceLike) => {
   const parts = [data.lastKnownPresence];
   if (data.lastSeen !== undefined) parts.push(`lastSeen=${data.lastSeen}`);
   if (data.groupOnlineCount !== undefined) {
@@ -540,7 +504,7 @@ const pushPresence = (
   out: IBridgeEventDraft[],
   events: Partial<BaileysEventMap>,
   now: number,
-): void => {
+) => {
   const presence = events["presence.update"];
   if (!presence) return;
   const chat = normalizeJid(presence.id) ?? presence.id;
@@ -555,7 +519,7 @@ const pushPresence = (
   }
 };
 
-const summarizeChat = (chat: IChatLike): string => {
+const summarizeChat = (chat: IChatLike) => {
   const label = chat.name ?? chat.subject ?? chat.id ?? "chat";
   const flags: string[] = [];
   if (chat.unreadCount) flags.push(`unread=${chat.unreadCount}`);
@@ -567,7 +531,7 @@ const pushChatUpserts = (
   out: IBridgeEventDraft[],
   events: Partial<BaileysEventMap>,
   now: number,
-): void => {
+) => {
   const upsert = events["chats.upsert"];
   if (upsert) {
     for (const chat of upsert) {
@@ -596,7 +560,7 @@ const pushChatChanges = (
   out: IBridgeEventDraft[],
   events: Partial<BaileysEventMap>,
   now: number,
-): void => {
+) => {
   const deletes = events["chats.delete"];
   if (deletes) {
     for (const id of deletes) {
@@ -619,7 +583,7 @@ const pushChatChanges = (
   }
 };
 
-const summarizeContact = (contact: IContactLike): string => {
+const summarizeContact = (contact: IContactLike) => {
   const label =
     contact.name ??
     contact.notify ??
@@ -640,7 +604,7 @@ const pushContacts = (
   out: IBridgeEventDraft[],
   events: Partial<BaileysEventMap>,
   now: number,
-): void => {
+) => {
   const upsert = events["contacts.upsert"];
   if (upsert) {
     for (const contact of upsert) {
@@ -665,7 +629,7 @@ const pushContacts = (
   }
 };
 
-const summarizeGroup = (group: IGroupLike): string => {
+const summarizeGroup = (group: IGroupLike) => {
   const name = group.subject ?? group.id ?? "group";
   const count = group.size ?? group.participants?.length;
   return count === undefined ? name : `${name} (${count} members)`;
@@ -675,7 +639,7 @@ const pushGroupParticipants = (
   out: IBridgeEventDraft[],
   update: NonNullable<BaileysEventMap["group-participants.update"]>,
   now: number,
-): void => {
+) => {
   const names = update.participants
     .map((p) => p.name ?? p.notify ?? p.phoneNumber ?? p.id)
     .join(", ");
@@ -692,7 +656,7 @@ const pushGroupUpserts = (
   out: IBridgeEventDraft[],
   events: Partial<BaileysEventMap>,
   now: number,
-): void => {
+) => {
   const upsert = events["groups.upsert"];
   if (upsert) {
     for (const group of upsert) {
@@ -722,7 +686,7 @@ const pushGroupChanges = (
   out: IBridgeEventDraft[],
   events: Partial<BaileysEventMap>,
   now: number,
-): void => {
+) => {
   const participants = events["group-participants.update"];
   if (participants) pushGroupParticipants(out, participants, now);
   const request = events["group.join-request"];
@@ -752,7 +716,7 @@ const pushCalls = (
   out: IBridgeEventDraft[],
   events: Partial<BaileysEventMap>,
   now: number,
-): void => {
+) => {
   const calls = events["call"];
   if (!calls) return;
   for (const call of calls) {
@@ -771,7 +735,7 @@ const pushCreds = (
   out: IBridgeEventDraft[],
   events: Partial<BaileysEventMap>,
   now: number,
-): void => {
+) => {
   const creds = events["creds.update"];
   if (!creds) return;
   addEvent(out, {
@@ -785,7 +749,7 @@ const pushOther = (
   out: IBridgeEventDraft[],
   events: Partial<BaileysEventMap>,
   now: number,
-): void => {
+) => {
   for (const [key, value] of Object.entries(events)) {
     if (value === undefined || HANDLED_EVENTS.has(key)) continue;
     addEvent(out, { ts: now, kind: key, summary: describe(value) });
@@ -796,7 +760,7 @@ const addChatName = (
   out: IChatName[],
   id: string | null | undefined,
   name: string | null,
-): void => {
+) => {
   const jid = normalizeJid(id);
   if (jid && name) out.push({ id: jid, name });
 };
@@ -804,7 +768,7 @@ const addChatName = (
 const collectChatNames = (
   out: IChatName[],
   events: Partial<BaileysEventMap>,
-): void => {
+) => {
   for (const chat of events["chats.upsert"] ?? []) {
     addChatName(out, chat.id, chat.name ?? null);
   }
@@ -816,7 +780,7 @@ const collectChatNames = (
 const collectGroupNames = (
   out: IChatName[],
   events: Partial<BaileysEventMap>,
-): void => {
+) => {
   for (const group of events["groups.upsert"] ?? []) {
     addChatName(out, group.id, group.subject ?? null);
   }
@@ -828,14 +792,14 @@ const collectGroupNames = (
 const pickName = (
   primary: string | null | undefined,
   fallback: string | null | undefined,
-): string | null => {
+) => {
   return primary ?? fallback ?? null;
 };
 
 const collectContactNames = (
   out: IChatName[],
   events: Partial<BaileysEventMap>,
-): void => {
+) => {
   for (const contact of events["contacts.upsert"] ?? []) {
     addChatName(out, contact.id, pickName(contact.name, contact.notify));
   }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import { createApp } from "../src/routes.ts";
+import { createApp } from "../src/app.ts";
 import {
   createFakeEnv,
   createFakeStub,
@@ -18,7 +18,7 @@ const postJson = async ({
   env: ReturnType<typeof createFakeEnv>;
   path: string;
   body: unknown;
-}): Promise<Response> => {
+}) => {
   return app.request(
     path,
     {

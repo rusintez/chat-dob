@@ -17,7 +17,7 @@ const createMessage = ({
 }: {
   content: WAMessageContent | undefined;
   key?: Partial<WAMessage["key"]>;
-}): WAMessage => {
+}) => {
   return {
     key: {
       id: "m1",

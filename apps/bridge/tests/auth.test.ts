@@ -7,7 +7,7 @@ import {
   isPublicPath,
   parseBearer,
 } from "../src/auth.ts";
-import { createApp } from "../src/routes.ts";
+import { createApp } from "../src/app.ts";
 import { createFakeEnv, createFakeStub } from "./fake-env.ts";
 
 describe("equalTokens", () => {

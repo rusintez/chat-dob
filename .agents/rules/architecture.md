@@ -152,6 +152,18 @@ Environment variables read by core use the `BRIDGE_*` prefix and are parsed via
   `GET /qr.svg` renders the driver's QR. Telegram extras
   (`/login/*`, `/relogin`, `/session/import`, `/group`, `/media/send`) are
   registered under `/api/telegram` and legacy `/telegram`.
+- `apps/bridge` module boundaries: `app.ts` composes chained Hono sub-apps
+  mounted with `.route(...)`; `routes/driver.ts` owns driver-scoped routes,
+  `routes/telegram.ts` owns Telegram extras, `routes/media.ts` owns media file
+  streaming/download; `http.ts` owns the Hono env/context types and JSON/RPC
+  response helpers; `middleware.ts` owns auth-adjacent driver resolution and
+  no-store headers; `utils.ts` owns small byte/SVG helpers. Sub-app factories
+  keep inferred return types so `IAppType` preserves the route schema for
+  `hc<IAppType>` typed clients (`apps/bridge/tests/typed-client.test.ts`).
+- Shared SDK helpers live below the public surface: `core/utils.ts` (value
+  guards, internal), `core/payload.ts` (payload and webhook batch parsing),
+  `core/qr.ts` (QR SVG rendering). Drivers, adapters and apps import these
+  helpers instead of re-declaring them.
 - Auth: when `BRIDGE_TOKEN` is set, require `Authorization: Bearer <token>` on
   every route except static UI assets. Never allow `/send`, `/logout`, webhook
   management, or media reads without auth in production.

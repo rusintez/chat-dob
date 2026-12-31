@@ -79,10 +79,7 @@ export type ICreateBridgeClientOptions = {
 
 type IQueryValue = string | number | boolean | null | undefined;
 
-const appendQuery = (
-  path: string,
-  query: Record<string, IQueryValue>,
-): string => {
+const appendQuery = (path: string, query: Record<string, IQueryValue>) => {
   const parts: string[] = [];
   for (const [key, value] of Object.entries(query)) {
     if (value === undefined || value === null || value === "") continue;
@@ -93,10 +90,7 @@ const appendQuery = (
   return parts.length === 0 ? path : `${path}?${parts.join("&")}`;
 };
 
-const ensureOk = async (
-  response: Response,
-  path: string,
-): Promise<Response> => {
+const ensureOk = async (response: Response, path: string) => {
   if (response.ok) return response;
   const body = await response.text().catch(() => "");
   throw new BridgeHttpError({ status: response.status, path, body });
@@ -114,17 +108,14 @@ const createRequester = ({
   fetchImpl: typeof fetch;
 }) => {
   const root = baseUrl.replace(/\/+$/, "");
-  const buildHeaders = (json: boolean): Headers => {
+  const buildHeaders = (json: boolean) => {
     const out = new Headers();
     if (json) out.set("content-type", "application/json");
     if (token) out.set("authorization", `Bearer ${token}`);
     if (driver) out.set(BRIDGE_DRIVER_HEADER, driver);
     return out;
   };
-  const requestJson = async <T>(
-    path: string,
-    init?: RequestInit,
-  ): Promise<T> => {
+  const requestJson = async <T>(path: string, init?: RequestInit) => {
     const response = await ensureOk(
       await fetchImpl(`${root}${path}`, {
         ...init,
@@ -134,9 +125,9 @@ const createRequester = ({
     );
     return (await response.json()) as T;
   };
-  const postJson = <T>(path: string, body: unknown): Promise<T> =>
+  const postJson = <T>(path: string, body: unknown) =>
     requestJson<T>(path, { method: "POST", body: JSON.stringify(body) });
-  const getRaw = async (path: string): Promise<Response> =>
+  const getRaw = async (path: string) =>
     ensureOk(
       await fetchImpl(`${root}${path}`, { headers: buildHeaders(false) }),
       path,

@@ -123,7 +123,7 @@ export const createFakeStub = (
   overrides: Partial<IWaBridgeStub> = {},
 ): IFakeStub => {
   const calls: IStubCall[] = [];
-  const record = <T>(method: string, args: unknown, result: T): Promise<T> => {
+  const record = <T>(method: string, args: unknown, result: T) => {
     calls.push({ method, args });
     return Promise.resolve(result);
   };
@@ -192,7 +192,7 @@ export const createFakeTgStub = (
 ): IFakeTgStub => {
   const base = createFakeStub();
   const calls = base.calls;
-  const record = <T>(method: string, args: unknown, result: T): Promise<T> => {
+  const record = <T>(method: string, args: unknown, result: T) => {
     calls.push({ method, args });
     return Promise.resolve(result);
   };

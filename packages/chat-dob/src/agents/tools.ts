@@ -6,6 +6,7 @@ import {
 } from "@earendil-works/pi-durable";
 
 import type { IBridgeClient } from "../core/client.ts";
+import { isRecord } from "../core/utils.ts";
 
 const DEFAULT_CHAT_LIMIT = 20;
 const DEFAULT_SEARCH_LIMIT = 50;
@@ -14,11 +15,7 @@ export type ICreateBridgeToolsOptions = {
   readonly client: IBridgeClient;
 };
 
-const isRecord = (value: unknown): value is Record<string, unknown> => {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-};
-
-const readRequiredString = (args: unknown, key: string): string => {
+const readRequiredString = (args: unknown, key: string) => {
   if (!isRecord(args)) throw new Error("tool arguments must be an object");
   const value = args[key];
   if (typeof value !== "string" || value.length === 0) {
@@ -27,13 +24,13 @@ const readRequiredString = (args: unknown, key: string): string => {
   return value;
 };
 
-const readOptionalString = (args: unknown, key: string): string | undefined => {
+const readOptionalString = (args: unknown, key: string) => {
   if (!isRecord(args)) return undefined;
   const value = args[key];
   return typeof value === "string" && value.length > 0 ? value : undefined;
 };
 
-const readLimit = (args: unknown, fallback: number): number => {
+const readLimit = (args: unknown, fallback: number) => {
   if (!isRecord(args)) return fallback;
   const value = args.limit;
   if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
@@ -44,7 +41,7 @@ const createTextResult = (text: string) => {
   return { output: [{ type: "text" as const, text }] };
 };
 
-const createSendMessageTool = (client: IBridgeClient): ToolRegistration => {
+const createSendMessageTool = (client: IBridgeClient) => {
   return defineTool({
     name: "send_message",
     description: "Send a text message through the chat bridge to a chat id.",
@@ -66,7 +63,7 @@ const createSendMessageTool = (client: IBridgeClient): ToolRegistration => {
   });
 };
 
-const createListChatsTool = (client: IBridgeClient): ToolRegistration => {
+const createListChatsTool = (client: IBridgeClient) => {
   return defineTool({
     name: "list_chats",
     description: "List recent bridge chats with their message counts.",
@@ -90,7 +87,7 @@ const createListChatsTool = (client: IBridgeClient): ToolRegistration => {
   });
 };
 
-const createSearchMessagesTool = (client: IBridgeClient): ToolRegistration => {
+const createSearchMessagesTool = (client: IBridgeClient) => {
   return defineTool({
     name: "search_messages",
     description: "Search recent bridge messages for a text query.",

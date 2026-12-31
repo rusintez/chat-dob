@@ -36,6 +36,7 @@ import type {
   IBridgeOk,
   IBridgeSendResult,
 } from "../core/types.ts";
+import { isRecord } from "../core/utils.ts";
 import { decodeBase64, encodeBase64 } from "./bytes.ts";
 import { classifyTgError, type ITgErrorInfo } from "./errors.ts";
 import {
@@ -104,10 +105,6 @@ type ITgMappedChat = {
   readonly peer?: InputPeerLike | undefined;
 };
 
-const isRecord = (value: unknown): value is Record<string, unknown> => {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-};
-
 const isMeInfo = (value: unknown): value is ITgMeInfo => {
   if (!isRecord(value)) return false;
   if (typeof value["id"] !== "string") return false;
@@ -116,7 +113,7 @@ const isMeInfo = (value: unknown): value is ITgMeInfo => {
   return username === null || typeof username === "string";
 };
 
-const parseMessageId = (value: string): number => {
+const parseMessageId = (value: string) => {
   const id = Number(value);
   if (!Number.isInteger(id) || id <= 0) {
     throw new Error(`invalid telegram message id: ${value}`);

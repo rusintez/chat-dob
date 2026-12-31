@@ -20,12 +20,12 @@ export type IWaAuthState = {
   readonly isPaired: () => boolean;
 };
 
-const resetCreds = (creds: AuthenticationCreds): void => {
+const resetCreds = (creds: AuthenticationCreds) => {
   for (const key of Object.keys(creds)) Reflect.deleteProperty(creds, key);
   Object.assign(creds, initAuthCreds());
 };
 
-const readValue = <T>({ sql, key }: { sql: ISql; key: string }): T | null => {
+const readValue = <T>({ sql, key }: { sql: ISql; key: string }) => {
   const row = sql
     .exec<{ v: string }>("SELECT v FROM auth WHERE k = ?", key)
     .toArray()[0];
@@ -40,7 +40,7 @@ const writeValue = ({
   sql: ISql;
   key: string;
   value: unknown;
-}): void => {
+}) => {
   const encoded = JSON.stringify(value, BufferJSON.replacer);
   if (encoded === undefined) return;
   sql.exec<ISqlRow>(
@@ -50,7 +50,7 @@ const writeValue = ({
   );
 };
 
-const removeValue = ({ sql, key }: { sql: ISql; key: string }): void => {
+const removeValue = ({ sql, key }: { sql: ISql; key: string }) => {
   sql.exec<ISqlRow>("DELETE FROM auth WHERE k = ?", key);
 };
 
@@ -62,7 +62,7 @@ const readSignalKey = <T extends keyof SignalDataTypeMap>({
   sql: ISql;
   type: T;
   id: string;
-}): SignalDataTypeMap[T] | null => {
+}) => {
   const value = readValue<unknown>({ sql, key: `${type}-${id}` });
   if (value === null || value === undefined) return null;
   let parsed: unknown = value;
@@ -74,7 +74,7 @@ const readSignalKey = <T extends keyof SignalDataTypeMap>({
   return parsed as SignalDataTypeMap[T];
 };
 
-const createKeyStore = (sql: ISql): AuthenticationState["keys"] => {
+const createKeyStore = (sql: ISql) => {
   return {
     get: async <T extends keyof SignalDataTypeMap>(
       type: T,
@@ -107,14 +107,14 @@ export const createSqliteAuthState = (sql: ISql): IWaAuthState => {
   const creds =
     readValue<AuthenticationCreds>({ sql, key: "creds" }) ?? initAuthCreds();
   const state: AuthenticationState = { creds, keys: createKeyStore(sql) };
-  const saveCreds = async (): Promise<void> => {
+  const saveCreds = async () => {
     writeValue({ sql, key: "creds", value: creds });
   };
-  const clear = (): void => {
+  const clear = () => {
     sql.exec<ISqlRow>("DELETE FROM auth");
     resetCreds(creds);
   };
-  const isPaired = (): boolean =>
+  const isPaired = () =>
     Boolean(creds.me?.id && (creds.account || !creds.pairingCode));
   return { state, saveCreds, clear, isPaired };
 };

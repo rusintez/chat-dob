@@ -35,12 +35,12 @@ export const getRetryDelayMs = ({
   failures: number;
   baseMs: number;
   maxMs: number;
-}): number => {
+}) => {
   const attempt = Math.max(1, Math.min(failures, 10));
   return Math.min(maxMs, baseMs * 2 ** (attempt - 1));
 };
 
-export const describeError = (error: unknown): string => {
+export const describeError = (error: unknown) => {
   if (error instanceof Error) return error.message;
   if (typeof error === "string") return error;
   try {
@@ -53,13 +53,13 @@ export const describeError = (error: unknown): string => {
 export const parsePositiveInt = (
   value: string | undefined,
   fallback: number,
-): number => {
+) => {
   if (!value) return fallback;
   const parsed = Number(value);
   return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
 };
 
-export const getStatusCode = (error: unknown): number | undefined => {
+export const getStatusCode = (error: unknown) => {
   if (typeof error !== "object" || error === null) return undefined;
   const record = error as Record<string, unknown>;
   const direct = record["statusCode"];

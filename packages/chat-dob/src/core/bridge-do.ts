@@ -660,11 +660,11 @@ const isBatchEmpty = ({
   rows: readonly IBridgeMessageRow[];
   chats: readonly { id: string; name: string | null }[];
   media: readonly IBridgeMediaDraft[];
-}): boolean => {
+}) => {
   return events.length + rows.length + chats.length + media.length === 0;
 };
 
-const validateSubscribeInput = (input: IBridgeSubscribeInput): void => {
+const validateSubscribeInput = (input: IBridgeSubscribeInput) => {
   let url: URL;
   try {
     url = new URL(input.url);

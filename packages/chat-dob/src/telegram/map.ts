@@ -34,7 +34,7 @@ export type ITgMediaFileMeta = {
   readonly size: number | null;
 };
 
-const serializeMediaKey = (fileId: string): string => {
+const serializeMediaKey = (fileId: string) => {
   return JSON.stringify({ fileId });
 };
 
@@ -133,7 +133,7 @@ export const readMediaDownloadMeta = (
   };
 };
 
-const mapTopicId = (message: Message): number | null => {
+const mapTopicId = (message: Message) => {
   if (!message.isTopicMessage) return null;
   return message.replyToMessage?.threadId ?? null;
 };
@@ -152,7 +152,7 @@ export const mapMessage = (message: Message): ITgMessageInput => {
   };
 };
 
-const readActionDetail = (action: unknown): string | null => {
+const readActionDetail = (action: unknown) => {
   if (typeof action !== "object" || action === null) return null;
   const record = action as Record<string, unknown>;
   const title = record["title"];
@@ -175,7 +175,7 @@ export const mapServiceMessage = (message: Message): ITgServiceInput => {
   };
 };
 
-const formatReactionEmoji = (reaction: tl.TypeReaction): string | null => {
+const formatReactionEmoji = (reaction: tl.TypeReaction) => {
   if (reaction._ === "reactionEmoji") return reaction.emoticon;
   if (reaction._ === "reactionCustomEmoji") {
     return `custom:${String(reaction.documentId)}`;
@@ -183,9 +183,7 @@ const formatReactionEmoji = (reaction: tl.TypeReaction): string | null => {
   return null;
 };
 
-const formatReactionEmojiList = (
-  reactions: tl.TypeMessageReactions,
-): string | null => {
+const formatReactionEmojiList = (reactions: tl.TypeMessageReactions) => {
   const chosen = reactions.results.filter(
     (item) => item.chosenOrder !== undefined,
   );

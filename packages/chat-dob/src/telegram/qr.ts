@@ -1,9 +1,6 @@
-import qrcodeFactory from "qrcode-generator";
+import { renderQrSvg } from "../core/qr.ts";
 
 /** Render a `tg://login?token=...` URL as a scalable SVG QR code. */
-export const createTgQrSvg = (url: string): string => {
-  const qr = qrcodeFactory(0, "M");
-  qr.addData(url);
-  qr.make();
-  return qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+export const createTgQrSvg = (url: string) => {
+  return renderQrSvg(url);
 };

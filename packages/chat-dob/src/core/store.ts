@@ -151,34 +151,28 @@ type IStoredWebhook = {
   created_at: number;
 };
 
-const countTotalChanges = (sql: ISql): number => {
+const countTotalChanges = (sql: ISql) => {
   const row = sql
     .exec<{ n: number }>("SELECT total_changes() AS n")
     .toArray()[0];
   return row?.n ?? 0;
 };
 
-export const clampLimit = (limit: number): number => {
+export const clampLimit = (limit: number) => {
   if (!Number.isFinite(limit)) return DEFAULT_MESSAGE_LIMIT;
   return Math.min(MAX_MESSAGE_LIMIT, Math.max(1, Math.floor(limit)));
 };
 
-export const clampEventLimit = (limit: number): number => {
+export const clampEventLimit = (limit: number) => {
   if (!Number.isFinite(limit)) return DEFAULT_EVENT_LIMIT;
   return Math.min(MAX_EVENT_LIMIT, Math.max(1, Math.floor(limit)));
 };
 
-export const initBridgeSchema = (sql: ISql): void => {
+export const initBridgeSchema = (sql: ISql) => {
   for (const statement of SCHEMA) sql.exec<ISqlRow>(statement);
 };
 
-export const getMeta = ({
-  sql,
-  key,
-}: {
-  sql: ISql;
-  key: string;
-}): string | null => {
+export const getMeta = ({ sql, key }: { sql: ISql; key: string }) => {
   const row = sql
     .exec<{ v: string }>("SELECT v FROM meta WHERE k = ?", key)
     .toArray()[0];
@@ -193,7 +187,7 @@ export const setMeta = ({
   sql: ISql;
   key: string;
   value: string;
-}): void => {
+}) => {
   sql
     .exec<ISqlRow>(
       "INSERT OR REPLACE INTO meta (k, v) VALUES (?, ?)",
@@ -211,19 +205,13 @@ export const setMetaIfChanged = ({
   sql: ISql;
   key: string;
   value: string;
-}): boolean => {
+}) => {
   if (getMeta({ sql, key }) === value) return false;
   setMeta({ sql, key, value });
   return true;
 };
 
-export const getMetaNumber = ({
-  sql,
-  key,
-}: {
-  sql: ISql;
-  key: string;
-}): number => {
+export const getMetaNumber = ({ sql, key }: { sql: ISql; key: string }) => {
   const value = Number(getMeta({ sql, key }) ?? 0);
   return Number.isFinite(value) ? value : 0;
 };
@@ -234,7 +222,7 @@ export const getMetaNumberOrNull = ({
 }: {
   sql: ISql;
   key: string;
-}): number | null => {
+}) => {
   const raw = getMeta({ sql, key });
   if (raw === null || raw === "") return null;
   const parsed = Number(raw);
@@ -249,7 +237,7 @@ export const bumpMeta = ({
   sql: ISql;
   key: string;
   by?: number;
-}): number => {
+}) => {
   const next = getMetaNumber({ sql, key }) + by;
   setMeta({ sql, key, value: String(next) });
   return next;
@@ -261,7 +249,7 @@ export const insertMessages = ({
 }: {
   sql: ISql;
   rows: readonly IBridgeMessageRow[];
-}): number => {
+}) => {
   const before = countTotalChanges(sql);
   for (const row of rows) {
     const cursor = sql.exec<ISqlRow>(
@@ -279,7 +267,7 @@ export const insertMessages = ({
   return countTotalChanges(sql) - before;
 };
 
-const mapMessageRow = (row: IStoredMessage): IBridgeMessageRow => {
+const mapMessageRow = (row: IStoredMessage) => {
   return {
     id: row.id,
     chat: row.chat,
@@ -316,7 +304,7 @@ export const updateMessageRow = ({
 }: {
   sql: ISql;
   row: IBridgeMessageRow;
-}): void => {
+}) => {
   sql
     .exec<ISqlRow>(
       "UPDATE messages SET ts = ?, from_me = ?, sender = ?, kind = ?, body = ? WHERE chat = ? AND id = ?",
@@ -339,13 +327,13 @@ export const deleteMessageRow = ({
   sql: ISql;
   chat: string;
   id: string;
-}): void => {
+}) => {
   sql
     .exec<ISqlRow>("DELETE FROM messages WHERE chat = ? AND id = ?", chat, id)
     .toArray();
 };
 
-export const countMessages = (sql: ISql): number => {
+export const countMessages = (sql: ISql) => {
   const row = sql
     .exec<{ n: number }>("SELECT COUNT(*) AS n FROM messages")
     .toArray()[0];
@@ -379,7 +367,7 @@ export const upsertChats = ({
 }: {
   sql: ISql;
   chats: readonly { id: string; name: string | null }[];
-}): void => {
+}) => {
   const now = Date.now();
   for (const chat of chats) {
     if (!chat.name) continue;
@@ -429,7 +417,7 @@ export const listRecentChats = ({
 }: {
   sql: ISql;
   limit: number;
-}): string[] => {
+}) => {
   return sql
     .exec<{ chat: string }>(
       "SELECT chat FROM messages GROUP BY chat ORDER BY MAX(ts) DESC LIMIT ?",
@@ -445,7 +433,7 @@ export const insertEvents = ({
 }: {
   sql: ISql;
   events: readonly IBridgeEventDraft[];
-}): number => {
+}) => {
   for (const event of events) {
     const payload =
       event.payload === undefined ? null : JSON.stringify(event.payload);
@@ -468,7 +456,7 @@ export const insertEvents = ({
   return events.length;
 };
 
-const parsePayload = (raw: string | null): unknown => {
+const parsePayload = (raw: string | null) => {
   if (raw === null) return null;
   try {
     return JSON.parse(raw) as unknown;
@@ -477,7 +465,7 @@ const parsePayload = (raw: string | null): unknown => {
   }
 };
 
-const mapEventRow = (row: IStoredEvent): IBridgeEventRow => {
+const mapEventRow = (row: IStoredEvent) => {
   return {
     seq: row.seq,
     ts: row.ts,
@@ -515,7 +503,7 @@ const buildEventsQuery = ({
   chat?: string | null | undefined;
   kinds?: readonly string[] | undefined;
   limit: number;
-}): { query: string; params: (string | number)[] } => {
+}) => {
   const params: (string | number)[] = [since];
   let query =
     "SELECT seq, ts, kind, chat, sender, summary, payload FROM events WHERE seq > ?";
@@ -568,7 +556,7 @@ export const recordOutbound = ({
   sql: ISql;
   chat: string;
   id: string;
-}): void => {
+}) => {
   sql
     .exec<ISqlRow>(
       "INSERT OR REPLACE INTO outbound (chat, id, ts) VALUES (?, ?, ?)",
@@ -587,7 +575,7 @@ export const isOutbound = ({
   sql: ISql;
   chat: string;
   id: string;
-}): boolean => {
+}) => {
   const row = sql
     .exec<{ found: number }>(
       "SELECT 1 AS found FROM outbound WHERE chat = ? AND id = ? LIMIT 1",
@@ -604,7 +592,7 @@ export const insertMedia = ({
 }: {
   sql: ISql;
   items: readonly IBridgeMediaDraft[];
-}): number => {
+}) => {
   const before = countTotalChanges(sql);
   const now = Date.now();
   for (const item of items) {
@@ -682,7 +670,7 @@ export const resetMediaError = ({
   sql: ISql;
   chat: string;
   id: string;
-}): void => {
+}) => {
   sql
     .exec<ISqlRow>(
       "UPDATE media SET status = 'pending', workflow_id = NULL, error = NULL, updated_at = ? WHERE chat = ? AND id = ? AND status = 'error'",
@@ -703,7 +691,7 @@ export const markMediaQueued = ({
   chat: string;
   id: string;
   workflowId: string;
-}): void => {
+}) => {
   sql
     .exec<ISqlRow>(
       "UPDATE media SET status = 'running', workflow_id = ?, error = NULL, updated_at = ? WHERE chat = ? AND id = ? AND status = 'pending'",
@@ -725,7 +713,7 @@ export const markMediaDone = ({
   chat: string;
   id: string;
   r2Key: string;
-}): void => {
+}) => {
   sql
     .exec<ISqlRow>(
       "UPDATE media SET status = 'done', r2_key = ?, error = NULL, updated_at = ? WHERE chat = ? AND id = ?",
@@ -747,7 +735,7 @@ export const markMediaError = ({
   chat: string;
   id: string;
   error: string;
-}): void => {
+}) => {
   sql
     .exec<ISqlRow>(
       "UPDATE media SET status = 'error', error = ?, updated_at = ? WHERE chat = ? AND id = ?",
@@ -850,7 +838,7 @@ export const updateMediaLocation = ({
   id: string;
   directPath: string | null;
   url: string | null;
-}): void => {
+}) => {
   sql
     .exec<ISqlRow>(
       "UPDATE media SET direct_path = ?, url = ?, updated_at = ? WHERE chat = ? AND id = ?",
@@ -887,7 +875,7 @@ export const getMediaKindStats = (sql: ISql): IBridgeMediaKindCount[] => {
     .toArray();
 };
 
-const mapWebhookRow = (row: IStoredWebhook): IBridgeWebhookRow => {
+const mapWebhookRow = (row: IStoredWebhook) => {
   return {
     id: row.id,
     url: row.url,
@@ -901,7 +889,7 @@ const mapWebhookRow = (row: IStoredWebhook): IBridgeWebhookRow => {
   };
 };
 
-const parseKinds = (raw: string): string[] => {
+const parseKinds = (raw: string) => {
   try {
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -957,26 +945,14 @@ export const listWebhooks = ({ sql }: { sql: ISql }): IBridgeWebhookRow[] => {
     .map(mapWebhookRow);
 };
 
-export const getWebhookSecret = ({
-  sql,
-  id,
-}: {
-  sql: ISql;
-  id: string;
-}): string | null => {
+export const getWebhookSecret = ({ sql, id }: { sql: ISql; id: string }) => {
   const row = sql
     .exec<{ secret: string }>("SELECT secret FROM webhooks WHERE id = ?", id)
     .toArray()[0];
   return row?.secret ?? null;
 };
 
-export const removeWebhook = ({
-  sql,
-  id,
-}: {
-  sql: ISql;
-  id: string;
-}): boolean => {
+export const removeWebhook = ({ sql, id }: { sql: ISql; id: string }) => {
   const before = sql
     .exec<{ found: number }>("SELECT 1 AS found FROM webhooks WHERE id = ?", id)
     .toArray().length;
@@ -1000,7 +976,7 @@ export const updateWebhookDelivery = ({
   sql: ISql;
   id: string;
   delivery: IWebhookDeliveryUpdate;
-}): void => {
+}) => {
   sql
     .exec<ISqlRow>(
       "UPDATE webhooks SET cursor = ?, attempts = ?, next_attempt_at = ?, last_attempt_at = ?, last_error = ? WHERE id = ?",

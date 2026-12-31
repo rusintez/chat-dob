@@ -112,13 +112,13 @@ const isRecord = (value: unknown): value is Record<string, unknown> => {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 };
 
-const readIdentifier = (value: unknown): string | null => {
+const readIdentifier = (value: unknown) => {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : null;
 };
 
-const readText = (value: unknown): string | null => {
+const readText = (value: unknown) => {
   return typeof value === "string" && value.trim().length > 0 ? value : null;
 };
 
@@ -130,14 +130,14 @@ export const parseQueryLimit = ({
   readonly raw: string | undefined;
   readonly fallback: number;
   readonly max: number;
-}): number => {
+}) => {
   if (raw === undefined || raw.trim() === "") return fallback;
   const parsed = Number(raw);
   if (!Number.isFinite(parsed)) return fallback;
   return Math.min(max, Math.max(1, Math.floor(parsed)));
 };
 
-export const parseSinceQuery = (raw: string | undefined): number => {
+export const parseSinceQuery = (raw: string | undefined) => {
   if (raw === undefined || raw.trim() === "") return 0;
   const parsed = Number(raw);
   if (!Number.isFinite(parsed)) return 0;
@@ -155,7 +155,7 @@ export const parseKindsQuery = (
   return kinds.length > 0 ? kinds : undefined;
 };
 
-export const parseChatQuery = (raw: string | undefined): string | null => {
+export const parseChatQuery = (raw: string | undefined) => {
   return raw === undefined ? null : readIdentifier(raw);
 };
 
@@ -255,13 +255,13 @@ export const parsePasswordInput = (body: unknown): IPasswordInput | null => {
   return { password };
 };
 
-const readRequiredString = (value: unknown): string | null => {
+const readRequiredString = (value: unknown) => {
   return typeof value === "string" && value.trim().length > 0
     ? value.trim()
     : null;
 };
 
-const readOptionalString = (value: unknown): string | undefined => {
+const readOptionalString = (value: unknown) => {
   const text = readRequiredString(value);
   return text === null ? undefined : text;
 };
@@ -280,7 +280,7 @@ export const parseGroupInput = (body: unknown): IGroupInput | null => {
   return description === undefined ? { title } : { title, description };
 };
 
-const readMediaSendKind = (value: unknown): IMediaSendKind | null => {
+const readMediaSendKind = (value: unknown) => {
   if (typeof value !== "string") return null;
   return MEDIA_SEND_KINDS.has(value as IMediaSendKind)
     ? (value as IMediaSendKind)
@@ -306,7 +306,7 @@ export const parseSendMediaInput = (body: unknown): ISendMediaInput | null => {
   };
 };
 
-const readWebhookUrl = (value: unknown): string | null => {
+const readWebhookUrl = (value: unknown) => {
   const raw = readIdentifier(value);
   if (!raw) return null;
   try {
@@ -320,9 +320,7 @@ const readWebhookUrl = (value: unknown): string | null => {
   }
 };
 
-const readKindsField = (
-  value: unknown,
-): readonly string[] | undefined | null => {
+const readKindsField = (value: unknown) => {
   if (value === undefined || value === null) return undefined;
   if (!Array.isArray(value)) return null;
   const kinds: string[] = [];
@@ -358,12 +356,12 @@ export const parseMediaFileQuery = ({
   return { chat: chatId, id: messageId };
 };
 
-const readLimitRecord = (value: unknown): Record<string, unknown> | null => {
+const readLimitRecord = (value: unknown) => {
   if (value === null) return {};
   return isRecord(value) ? value : null;
 };
 
-const clampDrainLimit = (value: unknown): number | null => {
+const clampDrainLimit = (value: unknown) => {
   if (typeof value !== "number" || !Number.isFinite(value)) return null;
   return Math.min(MAX_DRAIN_LIMIT, Math.max(1, Math.floor(value)));
 };
