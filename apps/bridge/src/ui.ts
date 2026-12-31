@@ -82,14 +82,32 @@ var authHeaders = function (extra) {
   if (token) headers['authorization'] = 'Bearer ' + token;
   return headers;
 };
+var driverParam = (function () {
+  var raw = new URLSearchParams(location.search).get('driver');
+  if (raw === 'tg' || raw === 'wa') return 'driver=' + raw;
+  return '';
+})();
+var withDriver = function (path) {
+  if (!driverParam || path.indexOf('driver=') !== -1) return path;
+  return path + (path.indexOf('?') === -1 ? '?' : '&') + driverParam;
+};
 var apiFetch = function (path, init) {
   var options = {};
   if (init) {
     for (var key in init) options[key] = init[key];
   }
   options.headers = authHeaders(init && init.headers);
-  return fetch(path, options);
+  return fetch(withDriver(path), options);
 };
+if (driverParam) {
+  var driverLinks = document.querySelectorAll('nav a');
+  for (var driverIndex = 0; driverIndex < driverLinks.length; driverIndex++) {
+    var driverHref = driverLinks[driverIndex].getAttribute('href');
+    if (driverHref && driverHref.charAt(0) === '/') {
+      driverLinks[driverIndex].setAttribute('href', withDriver(driverHref));
+    }
+  }
+}
 var readJson = function (response) {
   if (response.ok) return response.json();
   return response.json().then(

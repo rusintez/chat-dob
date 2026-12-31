@@ -2,9 +2,9 @@
 
 Deployable Cloudflare Worker for a chat-dob bridge: Hono JSON API, log UI,
 QR pairing page, webhook management, R2 media streaming, and media Workflow
-binding. Runs either the WhatsApp driver (`BRIDGE_DRIVER=wa`, default) or the
-Telegram MTProto driver (`BRIDGE_DRIVER=tg`). Clone-and-deploy; no credentials
-are baked in.
+binding. Runs the WhatsApp driver (`WaBridge`) and the Telegram MTProto
+driver (`TgBridge`) side by side; `BRIDGE_DRIVER` only picks the default for
+generic routes. Clone-and-deploy; no credentials are baked in.
 
 > WhatsApp (and Telegram) bridges use unofficial client libraries against
 > personal accounts. Accounts can be limited or banned. Use only your own
@@ -46,8 +46,8 @@ the Worker.
 
 ### Telegram deployment
 
-Set `BRIDGE_DRIVER` to `tg` in `wrangler.jsonc`, then provide app credentials
-from <https://my.telegram.org> as secrets:
+Both DO bindings exist in the config and both drivers can run at the same
+time. Provide app credentials from <https://my.telegram.org> as secrets:
 
 ```sh
 cd apps/bridge
@@ -56,14 +56,23 @@ bunx wrangler secret put TG_API_HASH
 # optional: bunx wrangler secret put TG_PASSWORD
 ```
 
-Both DO bindings exist in the config; only the selected driver is started.
 Session import, group creation, text/media send, media download and DO restart
 reconnect have been verified live; QR/phone/2FA login and inbound messages from
 other accounts are still unverified. Use a spare account first.
 
+Generic routes (`/status`, `/start`, `/send`, ...) default to `BRIDGE_DRIVER`
+(`wa` in the shipped config). Select a driver per request instead of changing
+the deployment:
+
+- header `x-chat-dob-driver: wa|tg`
+- query `?driver=wa|tg`
+- `createBridgeClient({ baseUrl, token, driver: "tg" })` from the SDK
+
+The `/telegram/*` routes always target `TgBridge` and need no selector.
+
 ## Pairing
 
-WhatsApp (`BRIDGE_DRIVER=wa`):
+WhatsApp (default driver):
 
 - Open `/qr` or `/log`, paste the token, save it (kept in `localStorage`),
   then press Start.
@@ -72,7 +81,7 @@ WhatsApp (`BRIDGE_DRIVER=wa`):
 - `/log` shows the event log, chat selector, message reader, send box,
   kind filter, and pause checkbox.
 
-Telegram (`BRIDGE_DRIVER=tg`):
+Telegram (`/qr?driver=tg`, or set `BRIDGE_DRIVER=tg`):
 
 - `/qr` shows the Telegram QR code from `/telegram/login/status`, and asks
   for the 2FA password when the login reaches that phase.
@@ -107,7 +116,8 @@ JSON API (all require `Authorization: Bearer <BRIDGE_TOKEN>` when set):
 - `GET /webhooks`, `POST /webhooks {url,secret,kinds?}`
 - `POST /webhooks/delete {id}`
 - `GET /qr.svg` (SVG QR from status; 404 when no QR)
-- Telegram only: `GET /telegram/login/status`, `POST /telegram/login/qr`,
+- Telegram always exposed when `TG_SYNC` is bound: `GET /telegram/login/status`,
+  `POST /telegram/login/qr`,
   `POST /telegram/login/phone {phone}`, `POST /telegram/login/code {code}`,
   `POST /telegram/login/password {password}`, `POST /telegram/relogin`,
   `POST /telegram/session/import {session}` (GramJS/Telethon string session,
@@ -130,7 +140,8 @@ Errors are JSON `{ "error": "..." }`: 400 bad input, 401 unauthorized,
 - `TG_SYNC` — Durable Object namespace (`TgBridge`, SQLite class)
 - `MEDIA_BUCKET` — R2 bucket `chat-dob-media`
 - `MEDIA_WORKFLOW` — Workflow `chat-dob-media` (`MediaWorkflow`)
-- `BRIDGE_DRIVER` — `wa` (default) or `tg`
+- `BRIDGE_DRIVER` — default driver for generic routes: `wa` (default) or
+  `tg`; override per request with `?driver=` or `x-chat-dob-driver`
 - `BRIDGE_ID` — Durable Object name, default `default` (also read by the
   media Workflow so it reports back to the same object)
 - `BRIDGE_TOKEN` — secret, optional in local dev

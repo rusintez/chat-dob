@@ -93,7 +93,7 @@ check, packs `packages/chat-dob`, and attaches the tarball to the release (and
 publishes to npm only when an `NPM_TOKEN` secret exists).
 
 ```sh
-bun add https://github.com/rusintez/chat-dob/releases/download/v0.2.0/chat-dob-0.2.0.tgz
+bun add https://github.com/rusintez/chat-dob/releases/download/v0.3.0/chat-dob-0.3.0.tgz
 ```
 
 Use it from a Cloudflare Agent:
@@ -134,10 +134,12 @@ Telegram (`@rusintez/chat-dob/telegram`):
   QR and phone/code/2FA login RPCs; session persisted in DO SQLite; updates
   catch-up; conservative defaults (no read receipts or presence unless called).
 - History is not mirrored; media download is bounded base64.
-- `apps/bridge` binds both drivers: set `BRIDGE_DRIVER=tg` and the Telegram
-  secrets to run a Telegram bridge; `/qr` shows the Telegram QR code and asks
-  for the 2FA password when needed. Phone/code login is available over the
-  `/telegram/login/*` routes.
+- `apps/bridge` binds both drivers and can run them at the same time.
+  `BRIDGE_DRIVER` (default `wa`) only selects the driver for generic routes;
+  override per request with `?driver=tg`, the `x-chat-dob-driver: tg` header,
+  or `createBridgeClient({ baseUrl, token, driver: "tg" })`. `/telegram/*`
+  routes always target `TgBridge`; `/qr?driver=tg` and `/log?driver=tg` show
+  the matching UI. Telegram secrets are only needed for a Telegram bridge.
 
 ## Status and limitations
 
@@ -153,9 +155,10 @@ Telegram (`@rusintez/chat-dob/telegram`):
   event/message/media persistence, and reconnect after a DO restart. Still
   unverified live: QR/phone/2FA login, inbound messages from other accounts,
   and very large media.
-- `apps/bridge` runs one bridge per deployment (`BRIDGE_ID`, default
-  `default`); choose the driver with `BRIDGE_DRIVER=wa` (default) or `tg`.
-  Multi-bridge / multi-tenant routing is not included.
+- `apps/bridge` runs WhatsApp and Telegram bridges together (one DO of each
+  per `BRIDGE_ID`, default `default`); `BRIDGE_DRIVER` only picks the default
+  driver for generic routes and can be overridden per request. Multi-bridge /
+  multi-tenant routing is not included.
 - No corpus/RAG pipeline is included in this repo.
 - `fetchMessages` pagination and profile lookups for adapters are best-effort.
 

@@ -53,9 +53,9 @@ export function isPublicPath(path: string): boolean {
   return PUBLIC_PATHS.includes(path);
 }
 
-export function createAuthMiddleware(): MiddlewareHandler<{
-  Bindings: IEnv;
-}> {
+export function createAuthMiddleware<
+  E extends { Bindings: IEnv } = { Bindings: IEnv },
+>(): MiddlewareHandler<E> {
   return async (c, next) => {
     if (isPublicPath(c.req.path)) return next();
     const header = c.req.header("authorization");

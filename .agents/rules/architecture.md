@@ -138,10 +138,12 @@ Environment variables read by core use the `BRIDGE_*` prefix and are parsed via
 ## Deployable app and examples
 
 - `apps/bridge` routes map 1:1 to `IBridgeClient` methods. All input is
-  validated; all errors return `{ error }` JSON with a correct status. The
-  deployment picks one driver via `BRIDGE_DRIVER=wa|tg` (`getStub` selects the
-  matching DO binding); `TgBridge` adds additive `/telegram/login/*` and
-  `/telegram/media` routes.
+  validated; all errors return `{ error }` JSON with a correct status. Both
+  `WaBridge` and `TgBridge` can run at the same time. `BRIDGE_DRIVER=wa|tg`
+  only picks the default for generic routes; a request overrides it with the
+  `x-chat-dob-driver` header (`BRIDGE_DRIVER_HEADER`) or `?driver=` query, an
+  unknown value returns 400 `{ error: "invalid driver" }`. `/telegram/*`
+  routes always target `TgBridge` and need no selector.
 - Auth: when `BRIDGE_TOKEN` is set, require `Authorization: Bearer <token>` on
   every route except static UI assets. Never allow `/send`, `/logout`, webhook
   management, or media reads without auth in production.

@@ -51,8 +51,10 @@
   "limits": { "cpu_ms": 300000, "subrequests": 10000 },
 
   "vars": {
-    // "wa" (default) or "tg". Telegram needs TG_API_ID and TG_API_HASH as
-    // secrets (`wrangler secret put TG_API_ID` / `TG_API_HASH`).
+    // Default driver for generic routes: "wa" or "tg". Both DOs can run at
+    // the same time; override per request with `?driver=` or the
+    // `x-chat-dob-driver` header. Telegram needs TG_API_ID and TG_API_HASH as
+    // secrets; `/telegram/*` routes are always available when TG_SYNC is bound.
     "BRIDGE_DRIVER": "wa",
     // Keep in sync with the workflow env: the media Workflow reports back to
     // the Durable Object named BRIDGE_ID.

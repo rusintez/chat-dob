@@ -61,7 +61,7 @@ tasks:
       - bunx wrangler deploy
 
   pair:
-    desc: Show local bridge status and the pairing URL
+    desc: Show local bridge status and the pairing URL (DRIVER=wa|tg)
     cmds:
       - |
         if [ -f {{.APP_DIR}}/.dev.vars ]; then
@@ -69,12 +69,17 @@ tasks:
           . {{.APP_DIR}}/.dev.vars
           set +a
         fi
-        curl -sS -H "Authorization: Bearer ${BRIDGE_TOKEN:-}" http://127.0.0.1:8787/status || true
+        if [ -n "${DRIVER:-}" ]; then
+          set -- -H "x-chat-dob-driver: ${DRIVER}"
+        fi
+        curl -sS "$@" -H "Authorization: Bearer ${BRIDGE_TOKEN:-}" http://127.0.0.1:8787/status || true
         echo
-        echo "Open http://127.0.0.1:8787/qr (or /log) and paste BRIDGE_TOKEN from {{.APP_DIR}}/.dev.vars"
+        suffix=""
+        if [ -n "${DRIVER:-}" ]; then suffix="?driver=${DRIVER}"; fi
+        echo "Open http://127.0.0.1:8787/qr${suffix} (or /log${suffix}) and paste BRIDGE_TOKEN from {{.APP_DIR}}/.dev.vars"
 
   status:
-    desc: Show local bridge status
+    desc: Show local bridge status (DRIVER=wa|tg)
     cmds:
       - |
         if [ -f {{.APP_DIR}}/.dev.vars ]; then
@@ -82,7 +87,10 @@ tasks:
           . {{.APP_DIR}}/.dev.vars
           set +a
         fi
-        curl -sS -H "Authorization: Bearer ${BRIDGE_TOKEN:-}" http://127.0.0.1:8787/status
+        if [ -n "${DRIVER:-}" ]; then
+          set -- -H "x-chat-dob-driver: ${DRIVER}"
+        fi
+        curl -sS "$@" -H "Authorization: Bearer ${BRIDGE_TOKEN:-}" http://127.0.0.1:8787/status
 
   logs:
     desc: Tail deployed bridge Worker logs

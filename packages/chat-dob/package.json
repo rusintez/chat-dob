@@ -1,6 +1,6 @@
 {
   "name": "@rusintez/chat-dob",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Durable Object chat bridges (WhatsApp, Telegram) with Cloudflare-native Chat SDK, Agents and pi-durable glue",
   "license": "MIT",
   "files": [

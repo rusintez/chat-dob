@@ -52,7 +52,7 @@
     },
     "packages/chat-dob": {
       "name": "@rusintez/chat-dob",
-      "version": "0.1.0",
+      "version": "0.3.0",
       "dependencies": {
         "@mtcute/core": "^0.32.9",
         "@mtcute/wasm": "^0.32.9",

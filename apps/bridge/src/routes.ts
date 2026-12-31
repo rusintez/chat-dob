@@ -1,8 +1,19 @@
-import type { IBridgeRpc } from "@rusintez/chat-dob";
+import {
+  BRIDGE_DRIVER_HEADER,
+  type IBridgeDriverChoice,
+  type IBridgeRpc,
+} from "@rusintez/chat-dob";
 import { Hono, type Context, type MiddlewareHandler } from "hono";
 
 import { createAuthMiddleware } from "./auth.ts";
-import { getStub, getTgStub, type IEnv, type ITgBridgeStub } from "./env.ts";
+import {
+  driverOf,
+  getStub,
+  getTgStub,
+  parseDriverChoice,
+  type IEnv,
+  type ITgBridgeStub,
+} from "./env.ts";
 import {
   DEFAULT_EVENT_LIMIT,
   DEFAULT_MESSAGE_LIMIT,
@@ -36,7 +47,22 @@ import { renderQrSvg } from "./qr.ts";
 import { classifyRpcError } from "./responses.ts";
 import { renderLogPage, renderQrPage, renderStatusPage } from "./ui.ts";
 
-type IContext = Context<{ Bindings: IEnv }>;
+type IBridgeHonoEnv = {
+  Bindings: IEnv;
+  Variables: { driver: IBridgeDriverChoice };
+};
+
+type IContext = Context<IBridgeHonoEnv>;
+
+function resolveDriver(c: IContext): IBridgeDriverChoice | null {
+  const raw = c.req.header(BRIDGE_DRIVER_HEADER) ?? c.req.query("driver");
+  if (raw === undefined || raw.trim() === "") return driverOf(c.env);
+  return parseDriverChoice(raw);
+}
+
+function stubFor(c: IContext): IBridgeRpc {
+  return getStub(c.env, c.get("driver"));
+}
 
 async function respondWithRpc<T extends object>(
   c: IContext,
@@ -69,15 +95,15 @@ function readEventLimit(c: IContext): number {
 function messagesRoute(c: IContext): Promise<Response> {
   const limit = readMessageLimit(c);
   const chat = parseChatQuery(c.req.query("chat"));
-  return respondWithRpc(c, () => getStub(c.env).messages({ limit, chat }));
+  return respondWithRpc(c, () => stubFor(c).messages({ limit, chat }));
 }
 
 function chatsRoute(c: IContext): Promise<Response> {
-  return respondWithRpc(c, () => getStub(c.env).chats(readMessageLimit(c)));
+  return respondWithRpc(c, () => stubFor(c).chats(readMessageLimit(c)));
 }
 
 function eventsRoute(c: IContext): Promise<Response> {
-  const stub = getStub(c.env);
+  const stub = stubFor(c);
   return respondWithRpc(c, () =>
     stub.events({
       since: parseSinceQuery(c.req.query("since")),
@@ -89,13 +115,13 @@ function eventsRoute(c: IContext): Promise<Response> {
 }
 
 function eventLogRoute(c: IContext): Promise<Response> {
-  return respondWithRpc(c, () => getStub(c.env).eventLog(readEventLimit(c)));
+  return respondWithRpc(c, () => stubFor(c).eventLog(readEventLimit(c)));
 }
 
 function mediaRoute(c: IContext): Promise<Response> {
   const limit = readMessageLimit(c);
   const chat = parseChatQuery(c.req.query("chat"));
-  return respondWithRpc(c, () => getStub(c.env).media({ limit, chat }));
+  return respondWithRpc(c, () => stubFor(c).media({ limit, chat }));
 }
 
 async function jsonBodyRoute<T>(
@@ -107,7 +133,7 @@ async function jsonBodyRoute<T>(
   if (!parsed.ok) return c.json({ error: "invalid json" }, 400);
   const input = parse(parsed.value);
   if (input === null) return c.json({ error: "invalid input" }, 400);
-  return respondWithRpc(c, () => run(getStub(c.env), input));
+  return respondWithRpc(c, () => run(stubFor(c), input));
 }
 
 function sendRoute(c: IContext): Promise<Response> {
@@ -156,7 +182,7 @@ async function streamMedia(
   c: IContext,
   query: IMediaFileQuery,
 ): Promise<Response> {
-  const stub = getStub(c.env);
+  const stub = stubFor(c);
   const row = await stub.getMediaRow({ chat: query.chat, id: query.id });
   if (!row) return c.json({ error: "not found" }, 404);
   if (row.status !== "done" || !row.r2Key) {
@@ -190,7 +216,7 @@ async function drainMediaRoute(c: IContext): Promise<Response> {
   const parsed = parseLimitBody(await c.req.text());
   if (!parsed.ok) return c.json({ error: "invalid limit" }, 400);
   return respondWithRpc(c, async () => ({
-    queued: await getStub(c.env).drainMedia(parsed.limit),
+    queued: await stubFor(c).drainMedia(parsed.limit),
   }));
 }
 
@@ -198,7 +224,7 @@ async function retryMediaRoute(c: IContext): Promise<Response> {
   const parsed = parseLimitBody(await c.req.text());
   if (!parsed.ok) return c.json({ error: "invalid limit" }, 400);
   return respondWithRpc(c, async () => ({
-    retried: await getStub(c.env).retryMedia(parsed.limit),
+    retried: await stubFor(c).retryMedia(parsed.limit),
   }));
 }
 
@@ -213,7 +239,7 @@ function svgResponse(svg: string): Response {
 
 async function qrSvgRoute(c: IContext): Promise<Response> {
   try {
-    const status = await getStub(c.env).status();
+    const status = await stubFor(c).status();
     if (!status.qr) return c.json({ error: "no QR code available" }, 404);
     return svgResponse(renderQrSvg(status.qr));
   } catch (error) {
@@ -318,7 +344,7 @@ async function tgMediaRoute(c: IContext): Promise<Response> {
   }
 }
 
-const noStoreMiddleware: MiddlewareHandler<{ Bindings: IEnv }> = async (
+const noStoreMiddleware: MiddlewareHandler<IBridgeHonoEnv> = async (
   c,
   next,
 ) => {
@@ -326,18 +352,26 @@ const noStoreMiddleware: MiddlewareHandler<{ Bindings: IEnv }> = async (
   c.header("cache-control", "no-store");
 };
 
+const driverMiddleware: MiddlewareHandler<IBridgeHonoEnv> = async (c, next) => {
+  const driver = resolveDriver(c);
+  if (driver === null) return c.json({ error: "invalid driver" }, 400);
+  c.set("driver", driver);
+  await next();
+};
+
 export function createApp() {
-  return new Hono<{ Bindings: IEnv }>()
+  return new Hono<IBridgeHonoEnv>()
     .use("*", noStoreMiddleware)
     .use("*", createAuthMiddleware())
+    .use("*", driverMiddleware)
     .get("/", (c) => c.html(renderStatusPage()))
     .get("/log", (c) => c.html(renderLogPage()))
     .get("/qr", (c) => c.html(renderQrPage()))
     .get("/qr.svg", (c) => qrSvgRoute(c))
-    .get("/status", (c) => respondWithRpc(c, () => getStub(c.env).status()))
-    .post("/start", (c) => respondWithRpc(c, () => getStub(c.env).start()))
-    .post("/stop", (c) => respondWithRpc(c, () => getStub(c.env).stop()))
-    .post("/logout", (c) => respondWithRpc(c, () => getStub(c.env).logout()))
+    .get("/status", (c) => respondWithRpc(c, () => stubFor(c).status()))
+    .post("/start", (c) => respondWithRpc(c, () => stubFor(c).start()))
+    .post("/stop", (c) => respondWithRpc(c, () => stubFor(c).stop()))
+    .post("/logout", (c) => respondWithRpc(c, () => stubFor(c).logout()))
     .get("/messages", (c) => messagesRoute(c))
     .get("/chats", (c) => chatsRoute(c))
     .get("/events", (c) => eventsRoute(c))
@@ -350,14 +384,12 @@ export function createApp() {
     .post("/typing", (c) => typingRoute(c))
     .get("/media", (c) => mediaRoute(c))
     .get("/media/stats", (c) =>
-      respondWithRpc(c, () => getStub(c.env).mediaStats()),
+      respondWithRpc(c, () => stubFor(c).mediaStats()),
     )
     .get("/media/file", (c) => mediaFileRoute(c))
     .post("/media/drain", (c) => drainMediaRoute(c))
     .post("/media/retry", (c) => retryMediaRoute(c))
-    .get("/webhooks", (c) =>
-      respondWithRpc(c, () => getStub(c.env).listWebhooks()),
-    )
+    .get("/webhooks", (c) => respondWithRpc(c, () => stubFor(c).listWebhooks()))
     .post("/webhooks", (c) => subscribeRoute(c))
     .post("/webhooks/delete", (c) => unsubscribeRoute(c))
     .get("/telegram/login/status", (c) => tgLoginStatusRoute(c))

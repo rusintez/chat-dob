@@ -1,7 +1,12 @@
 import { describe, expect, it } from "bun:test";
 
 import { createApp } from "../src/routes.ts";
-import { createFakeEnv, createFakeTgStub, createStatus } from "./fake-env.ts";
+import {
+  createFakeEnv,
+  createFakeStub,
+  createFakeTgStub,
+  createStatus,
+} from "./fake-env.ts";
 
 const app = createApp();
 
@@ -47,11 +52,64 @@ describe("telegram driver selection", () => {
     });
   });
 
-  it("does not expose telegram routes for a wa deployment", async () => {
+  it("exposes telegram routes alongside the default wa driver", async () => {
     const { stub: tgStub } = createFakeTgStub();
     const env = createFakeEnv({ tgStub });
     const response = await app.request("/telegram/login/status", {}, env);
-    expect(response.status).toBe(404);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ phase: "qr" });
+  });
+});
+
+describe("per-request driver selection", () => {
+  it("selects the TG stub through the driver header", async () => {
+    const wa = createFakeStub({
+      status: () => Promise.resolve(createStatus({ driver: "whatsapp" })),
+    });
+    const tg = createFakeTgStub({
+      status: () => Promise.resolve(createStatus({ driver: "telegram" })),
+    });
+    const env = createFakeEnv({
+      driver: "wa",
+      stub: wa.stub,
+      tgStub: tg.stub,
+    });
+    const tagged = { headers: { "x-chat-dob-driver": "tg" } };
+    const asTg = await app.request("/status", tagged, env);
+    expect(await asTg.json()).toMatchObject({ driver: "telegram" });
+    const asWa = await app.request("/status", {}, env);
+    expect(await asWa.json()).toMatchObject({ driver: "whatsapp" });
+    await app.request("/chats?limit=5", tagged, env);
+    await app.request("/chats?limit=5", {}, env);
+    expect(tg.calls.map((call) => call.method)).toEqual(["chats"]);
+    expect(wa.calls.map((call) => call.method)).toEqual(["chats"]);
+  });
+
+  it("selects the TG stub through the driver query", async () => {
+    const wa = createFakeStub();
+    const tg = createFakeTgStub();
+    const env = createFakeEnv({ stub: wa.stub, tgStub: tg.stub });
+    const response = await app.request("/status?driver=tg", {}, env);
+    expect(response.status).toBe(200);
+    const started = await postJson({
+      env,
+      path: "/start?driver=tg",
+      body: {},
+    });
+    expect(started.status).toBe(200);
+    expect(tg.calls.map((call) => call.method)).toEqual(["status", "start"]);
+    expect(wa.calls).toEqual([]);
+  });
+
+  it("rejects an unknown driver", async () => {
+    const env = createFakeEnv({ tgStub: createFakeTgStub().stub });
+    const response = await app.request(
+      "/status",
+      { headers: { "x-chat-dob-driver": "signal" } },
+      env,
+    );
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "invalid driver" });
   });
 });
 

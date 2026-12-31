@@ -1,4 +1,8 @@
-import type { IBridgeMediaJob, IBridgeRpc } from "@rusintez/chat-dob";
+import type {
+  IBridgeDriverChoice,
+  IBridgeMediaJob,
+  IBridgeRpc,
+} from "@rusintez/chat-dob";
 import type {
   ITgCreatedGroup,
   ITgDownloadedMedia,
@@ -61,8 +65,6 @@ export type IMediaBucket = {
   readonly get: (key: string) => Promise<IMediaObject | null>;
 };
 
-export type IBridgeDriverChoice = "wa" | "tg";
-
 export type IEnv = {
   readonly WA_SYNC: IWaSyncNamespace;
   readonly TG_SYNC?: ITgSyncNamespace | undefined;
@@ -96,8 +98,19 @@ export function driverOf(env: IEnv): IBridgeDriverChoice {
   return raw === "tg" ? "tg" : "wa";
 }
 
-export function getStub(env: IEnv): IBridgeRpc {
-  if (driverOf(env) === "tg") {
+export function parseDriverChoice(
+  value: string | undefined,
+): IBridgeDriverChoice | null {
+  const raw = value?.trim().toLowerCase();
+  if (raw === "wa" || raw === "tg") return raw;
+  return null;
+}
+
+export function getStub(
+  env: IEnv,
+  driver: IBridgeDriverChoice = driverOf(env),
+): IBridgeRpc {
+  if (driver === "tg") {
     const namespace = env.TG_SYNC;
     if (!namespace) {
       throw new Error("TG_SYNC Durable Object binding is not configured");
@@ -108,7 +121,6 @@ export function getStub(env: IEnv): IBridgeRpc {
 }
 
 export function getTgStub(env: IEnv): ITgBridgeStub | null {
-  if (driverOf(env) !== "tg") return null;
   const namespace = env.TG_SYNC;
   if (!namespace) return null;
   return namespace.get(namespace.idFromName(resolveBridgeId(env)));

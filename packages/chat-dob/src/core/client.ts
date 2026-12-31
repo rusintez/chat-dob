@@ -1,3 +1,4 @@
+import { BRIDGE_DRIVER_HEADER, type IBridgeDriverChoice } from "./types.ts";
 import type {
   IBridgeChatRow,
   IBridgeEventRow,
@@ -71,6 +72,8 @@ export type IBridgeClient = {
 export type ICreateBridgeClientOptions = {
   readonly baseUrl: string;
   readonly token?: string | undefined;
+  /** Choose a driver when the deployment exposes more than one. */
+  readonly driver?: IBridgeDriverChoice | undefined;
   readonly fetchImpl?: typeof fetch | undefined;
 };
 
@@ -96,10 +99,12 @@ async function ensureOk(response: Response, path: string): Promise<Response> {
 function createRequester({
   baseUrl,
   token,
+  driver,
   fetchImpl,
 }: {
   baseUrl: string;
   token: string | undefined;
+  driver: IBridgeDriverChoice | undefined;
   fetchImpl: typeof fetch;
 }) {
   const root = baseUrl.replace(/\/+$/, "");
@@ -107,6 +112,7 @@ function createRequester({
     const out = new Headers();
     if (json) out.set("content-type", "application/json");
     if (token) out.set("authorization", `Bearer ${token}`);
+    if (driver) out.set(BRIDGE_DRIVER_HEADER, driver);
     return out;
   };
   const json = async <T>(path: string, init?: RequestInit): Promise<T> => {
@@ -132,9 +138,10 @@ function createRequester({
 export function createBridgeClient({
   baseUrl,
   token,
+  driver,
   fetchImpl = fetch,
 }: ICreateBridgeClientOptions): IBridgeClient {
-  const req = createRequester({ baseUrl, token, fetchImpl });
+  const req = createRequester({ baseUrl, token, driver, fetchImpl });
   return {
     status: () => req.json<IBridgeStatus>("/status"),
     start: () => req.post<IBridgeStatus>("/start", {}),

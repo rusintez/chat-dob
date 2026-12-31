@@ -1,5 +1,9 @@
 export type IBridgeDriverName = string;
 
+export type IBridgeDriverChoice = "wa" | "tg";
+
+export const BRIDGE_DRIVER_HEADER = "x-chat-dob-driver";
+
 export type IBridgePhase =
   | "stopped"
   | "connecting"

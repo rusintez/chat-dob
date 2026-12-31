@@ -13,7 +13,7 @@ Cloudflare Agents, and `@earendil-works/pi-durable`.
 From a GitHub Release tarball (pushed by a `vX.Y.Z` tag):
 
 ```sh
-bun add https://github.com/rusintez/chat-dob/releases/download/v0.2.0/chat-dob-0.2.0.tgz
+bun add https://github.com/rusintez/chat-dob/releases/download/v0.3.0/chat-dob-0.3.0.tgz
 ```
 
 Or from npm when published:
@@ -177,7 +177,8 @@ sends a photo/document/video/audio/voice attachment (size capped by
 media. Read receipts and online presence are never sent unless
 `markRead`/`typing` is called. History is not backfilled
 (`capabilities.history` is false). `apps/bridge` exposes the same login and
-Telegram extras over `/telegram/*` when `BRIDGE_DRIVER=tg`.
+Telegram extras over `/telegram/*` whenever `TG_SYNC` is bound, independent of
+`BRIDGE_DRIVER`.
 
 Verified live (2026-12-31): GramJS/`tgcli` session import, supergroup creation,
 text send/edit/delete/react, photo + document send, media download, local
@@ -195,6 +196,7 @@ import { createBridgeClient } from "@rusintez/chat-dob/client";
 const client = createBridgeClient({
   baseUrl: env.BRIDGE_URL,
   token: env.BRIDGE_TOKEN,
+  driver: "wa", // or "tg"; omit to use the deployment default
 });
 const adapter = createBridgeChatAdapter({
   client,

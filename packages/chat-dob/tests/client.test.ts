@@ -82,6 +82,24 @@ describe("createBridgeClient", () => {
     }
   });
 
+  it("sends the driver selector header only when configured", async () => {
+    const { impl, calls } = fakeFetch(() => json({}));
+    const tg = createBridgeClient({
+      baseUrl: "https://b",
+      driver: "tg",
+      fetchImpl: impl,
+    });
+    const wa = createBridgeClient({ baseUrl: "https://b", fetchImpl: impl });
+    await tg.status();
+    await wa.status();
+    expect(new Headers(calls[0]?.init?.headers).get("x-chat-dob-driver")).toBe(
+      "tg",
+    );
+    expect(
+      new Headers(calls[1]?.init?.headers).get("x-chat-dob-driver"),
+    ).toBeNull();
+  });
+
   it("returns the raw response for media files", async () => {
     const { impl } = fakeFetch(() => new Response("bytes", { status: 200 }));
     const client = createBridgeClient({
