@@ -93,7 +93,7 @@ check, packs `packages/chat-dob`, and attaches the tarball to the release (and
 publishes to npm only when an `NPM_TOKEN` secret exists).
 
 ```sh
-bun add https://github.com/rusintez/chat-dob/releases/download/v0.1.0/chat-dob-0.1.0.tgz
+bun add https://github.com/rusintez/chat-dob/releases/download/v0.2.0/chat-dob-0.2.0.tgz
 ```
 
 Use it from a Cloudflare Agent:
@@ -147,9 +147,12 @@ Telegram (`@rusintez/chat-dob/telegram`):
 - Live WhatsApp behavior (pairing, sync, media, reconnects) was verified in the
   originating spike; re-verify after deploying your own account. Do not assume
   zero-ban risk.
-- Telegram live login (QR scan, 2FA), live update delivery, and media download
-  are implemented and typechecked but **not verified against a real account**
-  in this repo. Try a spare account first and expect fixes.
+- Telegram verified live through `apps/bridge` against a real account
+  (2026-12-31): GramJS/`tgcli` session import, supergroup creation, text
+  send/edit/delete/react, photo + document attachments, media download,
+  event/message/media persistence, and reconnect after a DO restart. Still
+  unverified live: QR/phone/2FA login, inbound messages from other accounts,
+  and very large media.
 - `apps/bridge` runs one bridge per deployment (`BRIDGE_ID`, default
   `default`); choose the driver with `BRIDGE_DRIVER=wa` (default) or `tg`.
   Multi-bridge / multi-tenant routing is not included.

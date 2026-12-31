@@ -13,7 +13,7 @@ Cloudflare Agents, and `@earendil-works/pi-durable`.
 From a GitHub Release tarball (pushed by a `vX.Y.Z` tag):
 
 ```sh
-bun add https://github.com/rusintez/chat-dob/releases/download/v0.1.0/chat-dob-0.1.0.tgz
+bun add https://github.com/rusintez/chat-dob/releases/download/v0.2.0/chat-dob-0.2.0.tgz
 ```
 
 Or from npm when published:
@@ -168,14 +168,22 @@ default). Session/auth keys live only in the DO's SQLite.
 
 Login RPCs on the stub: `loginQr()`, `loginPhone({ phone })`,
 `loginCode({ code })`, `loginPassword({ password })`, `loginStatus()`,
-`relogin()`, plus `downloadMedia({ chat, id })` for bounded base64 media.
-Read receipts and online presence are never sent unless `markRead`/`typing`
-is called. History is not backfilled (`capabilities.history` is false).
-`apps/bridge` exposes the same login flow over `/telegram/login/*` when
-`BRIDGE_DRIVER=tg`.
+`relogin()`, and `importSession({ session })` for migrating a GramJS/Telethon
+string session (for example from `tgcli`; treat it as a credential).
+`createGroup({ title, description? })` creates a supergroup owned by the
+account; `sendMedia({ to, kind, fileName?, mime?, dataBase64, caption? })`
+sends a photo/document/video/audio/voice attachment (size capped by
+`TG_MEDIA_MAX_BYTES`); `downloadMedia({ chat, id })` returns bounded base64
+media. Read receipts and online presence are never sent unless
+`markRead`/`typing` is called. History is not backfilled
+(`capabilities.history` is false). `apps/bridge` exposes the same login and
+Telegram extras over `/telegram/*` when `BRIDGE_DRIVER=tg`.
 
-**Not yet verified against a real Telegram account** (QR scan, 2FA, live
-updates, media download). Test with a spare account and expect fixes.
+Verified live (2026-12-31): GramJS/`tgcli` session import, supergroup creation,
+text send/edit/delete/react, photo + document send, media download, local
+outgoing persistence and events, and reconnect after a DO restart. Still
+unverified live: QR/phone/2FA login, inbound messages from other accounts, and
+very large media. Test with a spare account first.
 
 ## Vercel Chat SDK adapter
 

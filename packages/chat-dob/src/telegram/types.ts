@@ -1,4 +1,8 @@
-import type { IBridgeEnv, IBridgeRpc } from "../core/types.ts";
+import type {
+  IBridgeEnv,
+  IBridgeRpc,
+  IBridgeSendResult,
+} from "../core/types.ts";
 
 /**
  * Telegram MTProto user-account bridge environment.
@@ -61,6 +65,29 @@ export type ITgDownloadedMedia = {
   readonly data: string;
 };
 
+export type ITgCreatedGroup = {
+  readonly chat: string;
+  readonly id: number;
+  readonly title: string;
+  readonly kind: string;
+};
+
+export type ITgSendMediaKind =
+  | "photo"
+  | "document"
+  | "video"
+  | "audio"
+  | "voice";
+
+export type ITgSendMediaInput = {
+  readonly to: string;
+  readonly kind: ITgSendMediaKind;
+  readonly fileName?: string | undefined;
+  readonly mime?: string | undefined;
+  readonly dataBase64: string;
+  readonly caption?: string | undefined;
+};
+
 /** Driver RPC surface: core bridge methods plus Telegram login/media calls. */
 export type ITgBridgeRpc = IBridgeRpc & {
   loginQr(): Promise<ITgLoginStatus>;
@@ -69,6 +96,12 @@ export type ITgBridgeRpc = IBridgeRpc & {
   loginPassword(args: { password: string }): Promise<ITgLoginStatus>;
   loginStatus(): Promise<ITgLoginStatus>;
   relogin(): Promise<ITgLoginStatus>;
+  importSession(args: { session: string }): Promise<ITgLoginStatus>;
+  createGroup(args: {
+    title: string;
+    description?: string | undefined;
+  }): Promise<ITgCreatedGroup>;
+  sendMedia(input: ITgSendMediaInput): Promise<IBridgeSendResult>;
   downloadMedia(args: {
     chat: string;
     id: string;

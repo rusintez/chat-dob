@@ -12,6 +12,7 @@ import {
   parseDeleteInput,
   parseEditInput,
   parseCodeInput,
+  parseGroupInput,
   parseIdInput,
   parseJsonText,
   parseKindsQuery,
@@ -23,6 +24,8 @@ import {
   parseReactInput,
   parseReadInput,
   parseSendInput,
+  parseSendMediaInput,
+  parseSessionInput,
   parseSinceQuery,
   parseTypingInput,
   parseWebhookInput,
@@ -270,6 +273,24 @@ function tgLoginPasswordRoute(c: IContext): Promise<Response> {
   );
 }
 
+function tgImportSessionRoute(c: IContext): Promise<Response> {
+  return tgJsonRoute(c, parseSessionInput, (stub, input) =>
+    stub.importSession(input),
+  );
+}
+
+function tgCreateGroupRoute(c: IContext): Promise<Response> {
+  return tgJsonRoute(c, parseGroupInput, (stub, input) =>
+    stub.createGroup(input),
+  );
+}
+
+function tgSendMediaRoute(c: IContext): Promise<Response> {
+  return tgJsonRoute(c, parseSendMediaInput, (stub, input) =>
+    stub.sendMedia(input),
+  );
+}
+
 function decodeBase64(value: string): Uint8Array {
   return Uint8Array.from(atob(value), (char) => char.charCodeAt(0));
 }
@@ -345,6 +366,9 @@ export function createApp() {
     .post("/telegram/login/code", (c) => tgLoginCodeRoute(c))
     .post("/telegram/login/password", (c) => tgLoginPasswordRoute(c))
     .post("/telegram/relogin", (c) => tgReloginRoute(c))
+    .post("/telegram/session/import", (c) => tgImportSessionRoute(c))
+    .post("/telegram/group", (c) => tgCreateGroupRoute(c))
+    .post("/telegram/media/send", (c) => tgSendMediaRoute(c))
     .get("/telegram/media", (c) => tgMediaRoute(c))
     .notFound((c) => c.json({ error: "not found" }, 404))
     .onError((_error, c) => c.json({ error: "internal error" }, 500));

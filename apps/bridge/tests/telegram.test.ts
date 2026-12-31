@@ -115,6 +115,91 @@ describe("telegram login routes", () => {
     expect(await invalid.json()).toEqual({ error: "invalid input" });
   });
 
+  it("imports a GramJS session string and rejects empty input", async () => {
+    const { stub: tgStub, calls } = createFakeTgStub();
+    const env = createFakeEnv({ driver: "tg", tgStub });
+    const ok = await postJson({
+      env,
+      path: "/telegram/session/import",
+      body: { session: "1abcdefghij" },
+    });
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toMatchObject({ phase: "done", paired: true });
+    expect(calls).toEqual([
+      { method: "importSession", args: { session: "1abcdefghij" } },
+    ]);
+    const bad = await postJson({
+      env,
+      path: "/telegram/session/import",
+      body: { session: "  " },
+    });
+    expect(bad.status).toBe(400);
+    expect(await bad.json()).toEqual({ error: "invalid input" });
+  });
+
+  it("creates a group and validates the title", async () => {
+    const { stub: tgStub, calls } = createFakeTgStub();
+    const env = createFakeEnv({ driver: "tg", tgStub });
+    const created = await postJson({
+      env,
+      path: "/telegram/group",
+      body: { title: "  chat-dob e2e  ", description: " bridge test " },
+    });
+    expect(created.status).toBe(200);
+    expect(await created.json()).toMatchObject({
+      chat: "tg:-100123",
+      title: "chat-dob e2e",
+      kind: "supergroup",
+    });
+    expect(calls).toEqual([
+      {
+        method: "createGroup",
+        args: { title: "chat-dob e2e", description: "bridge test" },
+      },
+    ]);
+    const bad = await postJson({ env, path: "/telegram/group", body: {} });
+    expect(bad.status).toBe(400);
+    const tooLong = await postJson({
+      env,
+      path: "/telegram/group",
+      body: { title: "x".repeat(129) },
+    });
+    expect(tooLong.status).toBe(400);
+  });
+
+  it("validates and proxies media sends", async () => {
+    const { stub: tgStub, calls } = createFakeTgStub();
+    const env = createFakeEnv({ driver: "tg", tgStub });
+    const input = {
+      to: "tg:-100123",
+      kind: "photo",
+      fileName: "pic.png",
+      mime: "image/png",
+      dataBase64: "aGVsbG8=",
+      caption: "hello",
+    };
+    const sent = await postJson({
+      env,
+      path: "/telegram/media/send",
+      body: input,
+    });
+    expect(sent.status).toBe(200);
+    expect(await sent.json()).toEqual({ id: "media-out-1" });
+    expect(calls[0]).toEqual({ method: "sendMedia", args: input });
+    const badKind = await postJson({
+      env,
+      path: "/telegram/media/send",
+      body: { ...input, kind: "sticker" },
+    });
+    expect(badKind.status).toBe(400);
+    const noData = await postJson({
+      env,
+      path: "/telegram/media/send",
+      body: { ...input, dataBase64: "" },
+    });
+    expect(noData.status).toBe(400);
+  });
+
   it("decodes bounded telegram media", async () => {
     const { stub: tgStub, calls } = createFakeTgStub();
     const env = createFakeEnv({ driver: "tg", tgStub });

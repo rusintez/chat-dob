@@ -57,8 +57,9 @@ bunx wrangler secret put TG_API_HASH
 ```
 
 Both DO bindings exist in the config; only the selected driver is started.
-Telegram login is **not verified against a real account** in this repo; use a
-spare account first.
+Session import, group creation, text/media send, media download and DO restart
+reconnect have been verified live; QR/phone/2FA login and inbound messages from
+other accounts are still unverified. Use a spare account first.
 
 ## Pairing
 
@@ -75,6 +76,10 @@ Telegram (`BRIDGE_DRIVER=tg`):
 
 - `/qr` shows the Telegram QR code from `/telegram/login/status`, and asks
   for the 2FA password when the login reaches that phase.
+- To migrate an existing `tgcli`/Telethon/GramJS login instead of scanning a
+  QR, POST its string session to `/telegram/session/import`. The string is a
+  credential: send it only over HTTPS to your own Worker; the bridge stores
+  only the derived mtcute session rows in DO SQLite.
 - Or drive login by API (all require the bearer token):
 
 ```sh
@@ -105,6 +110,9 @@ JSON API (all require `Authorization: Bearer <BRIDGE_TOKEN>` when set):
 - Telegram only: `GET /telegram/login/status`, `POST /telegram/login/qr`,
   `POST /telegram/login/phone {phone}`, `POST /telegram/login/code {code}`,
   `POST /telegram/login/password {password}`, `POST /telegram/relogin`,
+  `POST /telegram/session/import {session}` (GramJS/Telethon string session,
+  e.g. from `tgcli`), `POST /telegram/group {title,description?}`,
+  `POST /telegram/media/send {to,kind,fileName?,mime?,dataBase64,caption?}`,
   `GET /telegram/media?chat=&id=` (bounded base64 media decoded to bytes)
 
 HTML shells (no data embedded; safe to load without a token):

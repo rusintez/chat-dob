@@ -206,6 +206,20 @@ export function createFakeTgStub(
     loginPassword: (args) =>
       record("loginPassword", args, { ...LOGIN_STATUS, phase: "done" }),
     relogin: () => record("relogin", undefined, LOGIN_STATUS),
+    importSession: (args) =>
+      record("importSession", args, {
+        ...LOGIN_STATUS,
+        phase: "done",
+        paired: true,
+      }),
+    createGroup: (args) =>
+      record("createGroup", args, {
+        chat: "tg:-100123",
+        id: -100123,
+        title: args.title,
+        kind: "supergroup",
+      }),
+    sendMedia: (args) => record("sendMedia", args, { id: "media-out-1" }),
     downloadMedia: (args) =>
       record("downloadMedia", args, {
         chat: args.chat,

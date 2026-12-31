@@ -1,7 +1,9 @@
 import type { IBridgeMediaJob, IBridgeRpc } from "@rusintez/chat-dob";
 import type {
+  ITgCreatedGroup,
   ITgDownloadedMedia,
   ITgLoginStatus,
+  ITgSendMediaInput,
 } from "@rusintez/chat-dob/telegram";
 
 export type IWaBridgeStub = IBridgeRpc & {
@@ -18,6 +20,12 @@ export type ITgLoginStub = {
   loginCode(args: { code: string }): Promise<ITgLoginStatus>;
   loginPassword(args: { password: string }): Promise<ITgLoginStatus>;
   relogin(): Promise<ITgLoginStatus>;
+  importSession(args: { session: string }): Promise<ITgLoginStatus>;
+  createGroup(args: {
+    title: string;
+    description?: string | undefined;
+  }): Promise<ITgCreatedGroup>;
+  sendMedia(input: ITgSendMediaInput): Promise<{ readonly id: string | null }>;
   downloadMedia(args: {
     chat: string;
     id: string;

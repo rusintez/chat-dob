@@ -59,6 +59,32 @@ export type IIdInput = { readonly id: string };
 
 export type IPhoneInput = { readonly phone: string };
 
+export type ISessionInput = { readonly session: string };
+
+export type IGroupInput = {
+  readonly title: string;
+  readonly description?: string | undefined;
+};
+
+export type IMediaSendKind = "photo" | "document" | "video" | "audio" | "voice";
+
+export type ISendMediaInput = {
+  readonly to: string;
+  readonly kind: IMediaSendKind;
+  readonly fileName?: string | undefined;
+  readonly mime?: string | undefined;
+  readonly dataBase64: string;
+  readonly caption?: string | undefined;
+};
+
+const MEDIA_SEND_KINDS = new Set<IMediaSendKind>([
+  "photo",
+  "document",
+  "video",
+  "audio",
+  "voice",
+]);
+
 export type ICodeInput = { readonly code: string };
 
 export type IPasswordInput = { readonly password: string };
@@ -227,6 +253,57 @@ export function parsePasswordInput(body: unknown): IPasswordInput | null {
   const password = body.password;
   if (typeof password !== "string" || password.length === 0) return null;
   return { password };
+}
+
+function readRequiredString(value: unknown): string | null {
+  return typeof value === "string" && value.trim().length > 0
+    ? value.trim()
+    : null;
+}
+
+function readOptionalString(value: unknown): string | undefined {
+  const text = readRequiredString(value);
+  return text === null ? undefined : text;
+}
+
+export function parseSessionInput(body: unknown): ISessionInput | null {
+  if (!isRecord(body)) return null;
+  const session = readRequiredString(body.session);
+  return session ? { session } : null;
+}
+
+export function parseGroupInput(body: unknown): IGroupInput | null {
+  if (!isRecord(body)) return null;
+  const title = readRequiredString(body.title);
+  if (!title || title.length > 128) return null;
+  const description = readOptionalString(body.description);
+  return description === undefined ? { title } : { title, description };
+}
+
+function readMediaSendKind(value: unknown): IMediaSendKind | null {
+  if (typeof value !== "string") return null;
+  return MEDIA_SEND_KINDS.has(value as IMediaSendKind)
+    ? (value as IMediaSendKind)
+    : null;
+}
+
+export function parseSendMediaInput(body: unknown): ISendMediaInput | null {
+  if (!isRecord(body)) return null;
+  const to = readIdentifier(body.to);
+  const kind = readMediaSendKind(body.kind);
+  const dataBase64 = readRequiredString(body.dataBase64);
+  if (!to || !kind || !dataBase64) return null;
+  const fileName = readOptionalString(body.fileName);
+  const mime = readOptionalString(body.mime);
+  const caption = readOptionalString(body.caption);
+  return {
+    to,
+    kind,
+    dataBase64,
+    ...(fileName === undefined ? {} : { fileName }),
+    ...(mime === undefined ? {} : { mime }),
+    ...(caption === undefined ? {} : { caption }),
+  };
 }
 
 function readWebhookUrl(value: unknown): string | null {

@@ -304,6 +304,41 @@ export function getMessageRow({
   return row ? toMessageRow(row) : null;
 }
 
+export function updateMessageRow({
+  sql,
+  row,
+}: {
+  sql: ISql;
+  row: IBridgeMessageRow;
+}): void {
+  sql
+    .exec<ISqlRow>(
+      "UPDATE messages SET ts = ?, from_me = ?, sender = ?, kind = ?, body = ? WHERE chat = ? AND id = ?",
+      row.ts,
+      row.fromMe ? 1 : 0,
+      row.sender,
+      row.kind,
+      row.body,
+      row.chat,
+      row.id,
+    )
+    .toArray();
+}
+
+export function deleteMessageRow({
+  sql,
+  chat,
+  id,
+}: {
+  sql: ISql;
+  chat: string;
+  id: string;
+}): void {
+  sql
+    .exec<ISqlRow>("DELETE FROM messages WHERE chat = ? AND id = ?", chat, id)
+    .toArray();
+}
+
 export function countMessages(sql: ISql): number {
   const row = sql
     .exec<{ n: number }>("SELECT COUNT(*) AS n FROM messages")

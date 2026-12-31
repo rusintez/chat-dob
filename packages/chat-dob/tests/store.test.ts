@@ -3,6 +3,7 @@ import { describe, expect, it } from "bun:test";
 import {
   bumpMeta,
   createWebhook,
+  deleteMessageRow,
   getMediaRow,
   getMessageRow,
   getMeta,
@@ -25,6 +26,7 @@ import {
   recordOutbound,
   removeWebhook,
   setMeta,
+  updateMessageRow,
 } from "../src/core/store.ts";
 import { createFakeSql } from "./fake-sql.ts";
 
@@ -116,6 +118,30 @@ describe("messages", () => {
       body: "own",
     });
     expect(getMessageRow({ sql, chat: "c2", id: "a" })).toBeNull();
+  });
+
+  it("updates and deletes stored message rows", () => {
+    const sql = freshSql();
+    const original = {
+      id: "a",
+      chat: "c1",
+      ts: 10,
+      fromMe: true,
+      sender: "me",
+      kind: "text",
+      body: "before",
+    };
+    insertMessages({ sql, rows: [original] });
+    updateMessageRow({
+      sql,
+      row: { ...original, body: "after", kind: "image" },
+    });
+    expect(getMessageRow({ sql, chat: "c1", id: "a" })).toMatchObject({
+      body: "after",
+      kind: "image",
+    });
+    deleteMessageRow({ sql, chat: "c1", id: "a" });
+    expect(getMessageRow({ sql, chat: "c1", id: "a" })).toBeNull();
   });
 
   it("lists chats with previews", () => {

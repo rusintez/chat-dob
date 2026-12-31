@@ -2,6 +2,7 @@ import { LogManager } from "@mtcute/core/utils.js";
 import {
   BaseTelegramClient,
   FileLocation,
+  InputMedia,
   TelegramClient,
   WebCryptoProvider,
 } from "@mtcute/web";
@@ -9,6 +10,7 @@ import type {
   ChatMemberUpdate,
   ConnectionState,
   DeleteMessageUpdate,
+  InputPeerLike,
   Message,
   ParsedUpdate,
   RawUpdateInfo,
@@ -19,14 +21,22 @@ import wasmModule from "@mtcute/wasm/mtcute.wasm";
 
 import { BridgeDO, type IBridgeBatch } from "../core/bridge-do.ts";
 import { parsePositiveInt } from "../core/connection-policy.ts";
-import { getMeta, isOutbound, recordOutbound, setMeta } from "../core/store.ts";
+import {
+  deleteMessageRow,
+  getMessageRow,
+  getMeta,
+  isOutbound,
+  recordOutbound,
+  setMeta,
+  updateMessageRow,
+} from "../core/store.ts";
 import type {
   IBridgeCapabilities,
   IBridgeEventDraft,
   IBridgeOk,
   IBridgeSendResult,
 } from "../core/types.ts";
-import { encodeBase64 } from "./bytes.ts";
+import { decodeBase64, encodeBase64 } from "./bytes.ts";
 import { classifyTgError, type ITgErrorInfo } from "./errors.ts";
 import {
   mapMessage,
@@ -51,13 +61,20 @@ import {
   createTgSessionStorage,
   type ITgSessionStorage,
 } from "./session-storage.ts";
+import {
+  parseGramjsSessionString,
+  type ITgGramjsSession,
+} from "./session-string.ts";
 import type {
   ITgBridgeEnv,
+  ITgCreatedGroup,
   ITgDownloadedMedia,
   ITgLoginMethod,
   ITgLoginPhase,
   ITgLoginStatus,
   ITgMeInfo,
+  ITgSendMediaInput,
+  ITgSendMediaKind,
 } from "./types.ts";
 
 const TG_ME_KEY = "tg_me";
@@ -84,6 +101,7 @@ type ITgMappedChat = {
   readonly chatId: number;
   readonly topicId: number | null;
   readonly chat: string;
+  readonly peer?: InputPeerLike | undefined;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -137,6 +155,7 @@ export class TgBridge extends BridgeDO<ITgBridgeEnv> {
   private lastConnectionAt: number | null = null;
   private authStopping = false;
   private readonly recentChats = new Map<string, string>();
+  private readonly peerCache = new Map<string, InputPeerLike>();
 
   private login = createLoginState(null);
   private loginRun: Promise<void> | null = null;
@@ -326,6 +345,88 @@ export class TgBridge extends BridgeDO<ITgBridgeEnv> {
     return this.buildLoginStatus();
   }
 
+  /**
+   * Import an existing GramJS/Telethon string session (for example from
+   * `tgcli`). The string is a credential: it is never logged or persisted
+   * except as derived mtcute session rows in this DO's SQLite.
+   */
+  async importSession({
+    session,
+  }: {
+    session: string;
+  }): Promise<ITgLoginStatus> {
+    this.requireConfigured();
+    const parsed = parseGramjsSessionString(session);
+    await this.prepareSessionImport();
+    const client = this.ensureClient();
+    try {
+      await this.applyImportedSession({ client, parsed });
+      return this.finishSessionImport();
+    } catch (error) {
+      return this.failSessionImport(error);
+    }
+  }
+
+  private async prepareSessionImport(): Promise<void> {
+    await this.cancelLogin();
+    await this.closeDriver();
+    this.clearPairing();
+    this.resetLogin({ method: null });
+    await this.ensureRunningForLogin();
+  }
+
+  private async applyImportedSession({
+    client,
+    parsed,
+  }: {
+    client: TelegramClient;
+    parsed: ITgGramjsSession;
+  }): Promise<void> {
+    const dc = {
+      id: parsed.dcId,
+      ipAddress: parsed.ipAddress,
+      port: parsed.port,
+      ...(parsed.ipAddress.includes(":") ? { ipv6: true } : {}),
+    };
+    await client.importSession(
+      { primaryDcs: { main: dc, media: dc }, authKey: parsed.authKey },
+      true,
+    );
+    await client.connect();
+    const me = await client.getMe();
+    this.storeMe({
+      id: String(me.id),
+      displayName: me.displayName,
+      username: me.username,
+    });
+    await client.startUpdatesLoop();
+    this.lastConnectionAt = Date.now();
+  }
+
+  private finishSessionImport(): ITgLoginStatus {
+    this.login = {
+      ...this.login,
+      phase: "done",
+      error: null,
+      qrUrl: null,
+      expiresAt: null,
+      phoneCodeHash: null,
+    };
+    this.record("telegram session imported");
+    this.markOpen();
+    return this.buildLoginStatus();
+  }
+
+  private async failSessionImport(error: unknown): Promise<ITgLoginStatus> {
+    this.login.phase = "error";
+    this.login.error = classifyTgError(error).text;
+    this.recordError("session import", error);
+    await this.closeDriver();
+    this.clearPairing();
+    if (this.running) this.phase = "pairing";
+    return this.buildLoginStatus();
+  }
+
   override async send({
     to,
     text,
@@ -336,12 +437,13 @@ export class TgBridge extends BridgeDO<ITgBridgeEnv> {
     const client = this.requireOpenClient();
     const resolved = this.resolveChat(to);
     const sent = await client.sendText(
-      resolved.chatId,
+      this.targetOf(resolved),
       text,
       this.toThreadOptions(resolved.topicId),
     );
     const id = String(sent.id);
     recordOutbound({ sql: this.sql, chat: resolved.chat, id });
+    this.persistSentMessage(sent);
     return { id };
   }
 
@@ -356,12 +458,25 @@ export class TgBridge extends BridgeDO<ITgBridgeEnv> {
   }): Promise<IBridgeSendResult> {
     const client = this.requireOpenClient();
     const resolved = this.resolveChat(to);
-    await client.editMessage({
-      chatId: resolved.chatId,
+    const edited = await client.editMessage({
+      chatId: this.targetOf(resolved),
       message: parseMessageId(id),
       text,
     });
     recordOutbound({ sql: this.sql, chat: resolved.chat, id });
+    const row = normalizeTgMessage(mapMessage(edited));
+    updateMessageRow({ sql: this.sql, row });
+    this.persistBatch({
+      events: [
+        buildTgMessageUpdateEvent({
+          chat: row.chat,
+          id: row.id,
+          sentByBridge: true,
+          ts: Date.now(),
+          body: row.body,
+        }),
+      ],
+    });
     return { id };
   }
 
@@ -374,8 +489,22 @@ export class TgBridge extends BridgeDO<ITgBridgeEnv> {
   }): Promise<IBridgeOk> {
     const client = this.requireOpenClient();
     const resolved = this.resolveChat(to);
-    await client.deleteMessagesById(resolved.chatId, [parseMessageId(id)], {
-      revoke: true,
+    await client.deleteMessagesById(
+      this.targetOf(resolved),
+      [parseMessageId(id)],
+      { revoke: true },
+    );
+    const sentByBridge = isOutbound({ sql: this.sql, chat: resolved.chat, id });
+    deleteMessageRow({ sql: this.sql, chat: resolved.chat, id });
+    this.persistBatch({
+      events: [
+        buildTgMessageDeleteEvent({
+          chat: resolved.chat,
+          id,
+          sentByBridge,
+          ts: Date.now(),
+        }),
+      ],
     });
     return { ok: true };
   }
@@ -392,7 +521,7 @@ export class TgBridge extends BridgeDO<ITgBridgeEnv> {
     const client = this.requireOpenClient();
     const resolved = this.resolveChat(to);
     await client.sendReaction({
-      chatId: resolved.chatId,
+      chatId: this.targetOf(resolved),
       message: parseMessageId(id),
       emoji: emoji ?? null,
     });
@@ -409,11 +538,11 @@ export class TgBridge extends BridgeDO<ITgBridgeEnv> {
     const client = this.requireOpenClient();
     const resolved = this.resolveChat(to);
     if (id) {
-      await client.readHistory(resolved.chatId, {
+      await client.readHistory(this.targetOf(resolved), {
         maxId: parseMessageId(id),
       });
     } else {
-      await client.readHistory(resolved.chatId);
+      await client.readHistory(this.targetOf(resolved));
     }
     return { ok: true };
   }
@@ -428,7 +557,7 @@ export class TgBridge extends BridgeDO<ITgBridgeEnv> {
     const client = this.requireOpenClient();
     const resolved = this.resolveChat(to);
     await client.setTyping({
-      peerId: resolved.chatId,
+      peerId: this.targetOf(resolved),
       status: on ? "typing" : "cancel",
       ...(resolved.topicId !== null ? { threadId: resolved.topicId } : {}),
     });
@@ -442,31 +571,146 @@ export class TgBridge extends BridgeDO<ITgBridgeEnv> {
     chat: string;
     id: string;
   }): Promise<ITgDownloadedMedia> {
-    const client = this.requireOpenClient();
-    const resolved = this.resolveChat(chat);
-    const messageId = parseMessageId(id);
-    const [message] = await client.getMessages(resolved.chatId, [messageId]);
-    if (!message) throw new Error("telegram message not found");
-    const media = message.media;
-    if (!media) throw new Error("telegram message has no media");
-    if (!(media instanceof FileLocation)) {
-      throw new Error("telegram media is not downloadable");
+    try {
+      const client = this.requireOpenClient();
+      const resolved = this.resolveChat(chat);
+      const messageId = parseMessageId(id);
+      const [message] = await client.getMessages(this.targetOf(resolved), [
+        messageId,
+      ]);
+      if (!message) throw new Error("telegram message not found");
+      const media = message.media;
+      if (!media) throw new Error("telegram message has no media");
+      if (!(media instanceof FileLocation)) {
+        throw new Error("telegram media is not downloadable");
+      }
+      const maxBytes = this.readMediaMaxBytes();
+      const meta = readMediaDownloadMeta(media);
+      this.assertMediaFits({ size: meta.size, maxBytes });
+      const bytes = await client.downloadAsBuffer(media);
+      this.assertMediaFits({ size: bytes.length, maxBytes });
+      return {
+        chat: resolved.chat,
+        messageId: id,
+        mime: meta.mime,
+        fileName: meta.fileName,
+        size: bytes.length,
+        data: encodeBase64(bytes),
+      };
+    } catch (error) {
+      this.recordError("media download", error);
+      throw error;
     }
-    const maxBytes = this.readMediaMaxBytes();
-    const meta = readMediaDownloadMeta(media);
-    this.assertMediaFits({ size: meta.size, maxBytes });
-    const bytes = await client.downloadAsBuffer(media, {
-      limit: maxBytes + 1,
+  }
+
+  async createGroup({
+    title,
+    description,
+  }: {
+    title: string;
+    description?: string | undefined;
+  }): Promise<ITgCreatedGroup> {
+    const client = this.requireOpenClient();
+    const trimmed = title.trim();
+    if (!trimmed) throw new Error("group title is required");
+    const about = description?.trim();
+    const created = await client.createSupergroup({
+      title: trimmed,
+      ...(about ? { description: about } : {}),
     });
-    this.assertMediaFits({ size: bytes.length, maxBytes });
-    return {
-      chat: resolved.chat,
-      messageId: id,
-      mime: meta.mime,
-      fileName: meta.fileName,
-      size: bytes.length,
-      data: encodeBase64(bytes),
+    const chat = formatTgChatId({ chatId: created.id });
+    this.peerCache.set(chat, created.inputPeer);
+    this.rememberChat({ chat, id: chat });
+    const result: ITgCreatedGroup = {
+      chat,
+      id: created.id,
+      title: created.title,
+      kind: created.chatType,
     };
+    this.persistBatch({
+      chats: [{ id: chat, name: created.title }],
+      events: [
+        {
+          ts: Date.now(),
+          kind: "tg.group.created",
+          chat,
+          sender: null,
+          summary: `created ${created.chatType}: ${created.title}`,
+          payload: result,
+        },
+      ],
+    });
+    return result;
+  }
+
+  async sendMedia(input: ITgSendMediaInput): Promise<IBridgeSendResult> {
+    const client = this.requireOpenClient();
+    const resolved = this.resolveChat(input.to);
+    const bytes = decodeBase64(input.dataBase64);
+    if (bytes.byteLength === 0) throw new Error("media data is empty");
+    this.assertMediaFits({
+      size: bytes.byteLength,
+      maxBytes: this.readMediaMaxBytes(),
+    });
+    const media = this.buildInputMedia({
+      kind: input.kind,
+      bytes,
+      fileName: input.fileName,
+      mime: input.mime,
+      caption: input.caption,
+    });
+    const sent = await client.sendMedia(
+      this.targetOf(resolved),
+      media,
+      this.toThreadOptions(resolved.topicId),
+    );
+    const id = String(sent.id);
+    recordOutbound({ sql: this.sql, chat: resolved.chat, id });
+    this.persistSentMessage(sent);
+    return { id };
+  }
+
+  private persistSentMessage(message: Message): void {
+    const input = mapMessage(message);
+    const row = normalizeTgMessage(input);
+    const event = buildTgMessageEvent({
+      row,
+      sentByBridge: true,
+      ts: Date.now(),
+    });
+    const media = normalizeTgMediaDraft({ message: input });
+    this.rememberChat({ chat: row.chat, id: row.id });
+    this.persistBatch({
+      rows: [row],
+      events: [event],
+      chats: [{ id: row.chat, name: message.chat.displayName }],
+      ...(media ? { media: [media] } : {}),
+    });
+  }
+
+  private buildInputMedia({
+    kind,
+    bytes,
+    fileName,
+    mime,
+    caption,
+  }: {
+    kind: ITgSendMediaKind;
+    bytes: Uint8Array;
+    fileName?: string | undefined;
+    mime?: string | undefined;
+    caption?: string | undefined;
+  }) {
+    const common = {
+      ...(mime ? { fileMime: mime } : {}),
+      ...(caption ? { caption } : {}),
+    };
+    if (kind === "photo") return InputMedia.photo(bytes, common);
+    const params = { ...common, ...(fileName ? { fileName } : {}) };
+    if (kind === "video") return InputMedia.video(bytes, params);
+    if (kind === "audio") return InputMedia.audio(bytes, params);
+    if (kind === "voice") return InputMedia.voice(bytes, params);
+    return InputMedia.document(bytes, params);
   }
 
   private startLogin({
@@ -778,14 +1022,19 @@ export class TgBridge extends BridgeDO<ITgBridgeEnv> {
     }
     const input = mapMessage(message);
     const row = normalizeTgMessage(input);
+    const media = normalizeTgMediaDraft({ message: input });
+    this.rememberChat({ chat: row.chat, id: row.id });
+    if (getMessageRow({ sql: this.sql, chat: row.chat, id: row.id })) {
+      if (media) this.persistBatch({ media: [media] });
+      this.optionallyMarkRead(message);
+      return;
+    }
     const sentByBridge = isOutbound({
       sql: this.sql,
       chat: row.chat,
       id: row.id,
     });
     const event = buildTgMessageEvent({ row, sentByBridge, ts: Date.now() });
-    const media = normalizeTgMediaDraft({ message: input });
-    this.rememberChat({ chat: row.chat, id: row.id });
     const batch: IBridgeBatch = {
       rows: [row],
       events: [event],
@@ -984,7 +1233,17 @@ export class TgBridge extends BridgeDO<ITgBridgeEnv> {
 
   private resolveChat(to: string): ITgMappedChat {
     const parsed = parseTgChatId(to);
-    return { ...parsed, chat: formatTgChatId(parsed) };
+    const base = formatTgChatId({ chatId: parsed.chatId });
+    const peer = this.peerCache.get(base);
+    return {
+      ...parsed,
+      chat: formatTgChatId(parsed),
+      ...(peer === undefined ? {} : { peer }),
+    };
+  }
+
+  private targetOf(resolved: ITgMappedChat): InputPeerLike {
+    return resolved.peer ?? resolved.chatId;
   }
 
   private toThreadOptions(
