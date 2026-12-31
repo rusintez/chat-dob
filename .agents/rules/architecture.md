@@ -157,9 +157,17 @@ Environment variables read by core use the `BRIDGE_*` prefix and are parsed via
   `routes/telegram.ts` owns Telegram extras, `routes/media.ts` owns media file
   streaming/download; `http.ts` owns the Hono env/context types and JSON/RPC
   response helpers; `middleware.ts` owns auth-adjacent driver resolution and
-  no-store headers; `utils.ts` owns small byte/SVG helpers. Sub-app factories
-  keep inferred return types so `IAppType` preserves the route schema for
-  `hc<IAppType>` typed clients (`apps/bridge/tests/typed-client.test.ts`).
+  no-store headers; `errors.ts` owns `assertHttp` and error classification;
+  `schemas.ts` owns Zod request schemas; `validation.ts` wraps
+  `@hono/standard-validator` (`sValidator`) with a standardized 400 hook;
+  `utils.ts` owns small byte/SVG helpers. Sub-app factories keep inferred
+  return types so `IAppType` preserves the route schema for `hc<IAppType>`
+  typed clients (`apps/bridge/tests/typed-client.test.ts`).
+- Route handlers and middleware never return ad-hoc error JSON: they validate
+  with Zod via `validateJson`/`validateQuery` and throw through `assertHttp`
+  (`HTTPException`). `app.ts`'s `onError` classifies every thrown error into
+  `{ error }` responses and logs 5xx failures; `notFound` handles unknown
+  routes.
 - Shared SDK helpers live below the public surface: `core/utils.ts` (value
   guards, internal), `core/payload.ts` (payload and webhook batch parsing),
   `core/qr.ts` (QR SVG rendering). Drivers, adapters and apps import these

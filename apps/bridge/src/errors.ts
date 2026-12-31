@@ -1,4 +1,5 @@
 import { BridgeUnsupportedError } from "@rusintez/chat-dob";
+import { HTTPException } from "hono/http-exception";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 
 export type IErrorBody = { readonly error: string };
@@ -10,6 +11,20 @@ export type IErrorResponse = {
 
 const UNAVAILABLE_PATTERN =
   /not open|not connected|disconnected|connection closed|socket/i;
+const MALFORMED_JSON_MESSAGE = "Malformed JSON in request body";
+
+export type IAssertHttpOptions = {
+  readonly message: string;
+  readonly status?: ContentfulStatusCode;
+};
+
+export const assertHttp: (
+  condition: unknown,
+  options: IAssertHttpOptions,
+) => asserts condition = (condition, { message, status = 400 }) => {
+  if (condition) return;
+  throw new HTTPException(status, { message });
+};
 
 export const isUnsupportedError = (error: unknown) => {
   if (error instanceof BridgeUnsupportedError) return true;
@@ -26,7 +41,15 @@ export const isConnectionError = (error: unknown) => {
   );
 };
 
-export const classifyRpcError = (error: unknown): IErrorResponse => {
+export const classifyError = (error: unknown): IErrorResponse => {
+  if (error instanceof HTTPException) {
+    const message =
+      error.message === MALFORMED_JSON_MESSAGE ? "invalid json" : error.message;
+    return {
+      status: error.status,
+      body: { error: message || "request failed" },
+    };
+  }
   if (isUnsupportedError(error)) {
     return { status: 501, body: { error: "unsupported" } };
   }

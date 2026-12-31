@@ -44,7 +44,10 @@ describe("telegram driver selection", () => {
   it("returns a clear error when TG_SYNC is missing", async () => {
     const env = createFakeEnv({ driver: "tg" });
     const status = await app.request("/status", {}, env);
-    expect(status.status).toBe(500);
+    expect(status.status).toBe(503);
+    expect(await status.json()).toEqual({
+      error: "telegram driver not configured",
+    });
     const login = await app.request("/telegram/login/status", {}, env);
     expect(login.status).toBe(404);
     expect(await login.json()).toEqual({

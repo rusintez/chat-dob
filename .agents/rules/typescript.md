@@ -102,6 +102,24 @@ function createClient({ baseUrl }: IOptions): IBridgeClient {
   callers can use `hc<IAppType>` with typed paths; never register routes
   imperatively through `app.get(...)` loops or helpers.
 
+## Errors and validation
+
+- **Prefer assertions to throwing inline.** Request validation uses Zod
+  schemas (`apps/bridge/src/schemas.ts`) through `validateJson`/`validateQuery`
+  (`apps/bridge/src/validation.ts`), which wrap `sValidator` from
+  `@hono/standard-validator` (Standard Schema, https://standardschema.dev/).
+- Use `assertHttp(condition, { message, status })` from
+  `apps/bridge/src/errors.ts` instead of `throw new Error(...)` or early
+  `c.json({ error }, 4xx)` returns. It throws an `HTTPException` carrying the
+  status code and narrows the condition.
+- **One error boundary:** `onError` in `apps/bridge/src/app.ts` classifies
+  thrown errors with `classifyError` and is the only place that formats
+  `{ error }` responses. HTTP exceptions keep their status and message;
+  malformed JSON maps to 400 `invalid json`; unsupported RPC errors map to 501,
+  connection errors to 503, everything else to 500 `internal error`.
+- Error reporting logs 5xx responses with method, path and error summary only.
+  Never log request bodies, tokens or message contents.
+
 ## Argument shapes
 
 - **A public function or method with more than one argument takes one named

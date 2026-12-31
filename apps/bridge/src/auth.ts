@@ -1,6 +1,7 @@
 import type { MiddlewareHandler } from "hono";
 
 import type { IEnv } from "./env.ts";
+import { assertHttp } from "./errors.ts";
 
 // HTML shells carry no data; their scripts fetch JSON with a Bearer token
 // kept in localStorage. Every data route requires the token.
@@ -59,9 +60,10 @@ export const createAuthMiddleware = <
   return async (c, next) => {
     if (isPublicPath(c.req.path)) return next();
     const header = c.req.header("authorization");
-    if (!isAuthorized({ env: c.env, header })) {
-      return c.json({ error: "unauthorized" }, 401);
-    }
+    assertHttp(isAuthorized({ env: c.env, header }), {
+      message: "unauthorized",
+      status: 401,
+    });
     return next();
   };
 };

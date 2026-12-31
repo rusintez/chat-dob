@@ -10,6 +10,8 @@ import type {
   ITgSendMediaInput,
 } from "@rusintez/chat-dob/telegram";
 
+import { assertHttp } from "./errors.ts";
+
 export type IWaBridgeStub = IBridgeRpc & {
   refreshMedia?(args: {
     chat: string;
@@ -121,9 +123,10 @@ export const getStub = (
 ): IBridgeRpc => {
   if (driver === "tg") {
     const namespace = env.TG_SYNC;
-    if (!namespace) {
-      throw new Error("TG_SYNC Durable Object binding is not configured");
-    }
+    assertHttp(namespace, {
+      message: "telegram driver not configured",
+      status: 503,
+    });
     return namespace.get(namespace.idFromName(resolveBridgeId(env)));
   }
   return env.WA_SYNC.get(env.WA_SYNC.idFromName(resolveBridgeId(env)));

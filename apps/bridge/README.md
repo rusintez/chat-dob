@@ -161,6 +161,12 @@ HTML shells (no data embedded; safe to load without a token):
 Errors are JSON `{ "error": "..." }`: 400 bad input, 401 unauthorized,
 501 unsupported by the driver, 503 bridge unavailable, 500 internal.
 
+Input is validated with Zod schemas (`src/schemas.ts`) through Hono's Standard
+Schema validator (`sValidator` from `@hono/standard-validator`). Handlers raise
+`assertHttp` (`src/errors.ts`) and the single `onError` boundary in `src/app.ts`
+maps thrown errors to `{ error }` responses; unexpected 5xx failures are logged
+with method/path only, never body contents or secrets.
+
 ## Bindings
 
 - `WA_SYNC` — Durable Object namespace (`WaBridge`, SQLite class)

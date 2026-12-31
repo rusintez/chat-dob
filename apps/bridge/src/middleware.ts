@@ -9,6 +9,7 @@ import {
   getDriverChoiceOfRoute,
   parseDriverChoice,
 } from "./env.ts";
+import { assertHttp } from "./errors.ts";
 import type { IBridgeHonoEnv, IContext } from "./http.ts";
 
 const resolveDriver = (c: IContext): IBridgeDriverChoice | null => {
@@ -42,16 +43,17 @@ export const assignDriver: MiddlewareHandler<IBridgeHonoEnv> = async (
   next,
 ) => {
   const fromPath = parsePathDriver(c.req.path);
-  if (fromPath.kind === "unknown") {
-    return c.json({ error: "unknown driver" }, 404);
-  }
+  assertHttp(fromPath.kind !== "unknown", {
+    message: "unknown driver",
+    status: 404,
+  });
   if (fromPath.kind === "choice") {
     c.set("driver", fromPath.choice);
     await next();
     return;
   }
   const driver = resolveDriver(c);
-  if (driver === null) return c.json({ error: "invalid driver" }, 400);
+  assertHttp(driver, { message: "invalid driver", status: 400 });
   c.set("driver", driver);
   await next();
 };

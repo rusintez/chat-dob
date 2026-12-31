@@ -2,52 +2,47 @@ import { renderQrSvg } from "@rusintez/chat-dob";
 import { Hono } from "hono";
 
 import { getTgStub } from "../env.ts";
+import { assertHttp } from "../errors.ts";
 import {
   getDriverStub,
-  handleJsonBodyRoute,
-  readEventLimit,
-  readMessageLimit,
   respondWithRpc,
   respondWithTg,
   type IBridgeHonoEnv,
   type IContext,
 } from "../http.ts";
 import {
-  parseChatQuery,
-  parseDeleteInput,
-  parseEditInput,
-  parseIdInput,
-  parseKindsQuery,
-  parseLimitBody,
-  parseReactInput,
-  parseReadInput,
-  parseSendInput,
-  parseSinceQuery,
-  parseTypingInput,
-  parseWebhookInput,
-} from "../input.ts";
-import { classifyRpcError } from "../responses.ts";
+  chatsQuerySchema,
+  deleteBodySchema,
+  editBodySchema,
+  eventLogQuerySchema,
+  eventQuerySchema,
+  idBodySchema,
+  limitBodySchema,
+  mediaFileQuerySchema,
+  messageQuerySchema,
+  reactBodySchema,
+  readBodySchema,
+  sendBodySchema,
+  typingBodySchema,
+  webhookBodySchema,
+} from "../schemas.ts";
 import { createSvgResponse } from "../utils.ts";
+import { validateJson, validateQuery } from "../validation.ts";
 import { getMediaFileRoute } from "./media.ts";
 
 const renderTgQrSvg = async (c: IContext) => {
   const stub = getTgStub(c.env);
-  if (!stub) return c.json({ error: "telegram driver not configured" }, 404);
+  assertHttp(stub, { message: "telegram driver not configured", status: 404 });
   const login = await stub.loginStatus();
-  if (!login.qrSvg) return c.json({ error: "no QR code available" }, 404);
+  assertHttp(login.qrSvg, { message: "no QR code available", status: 404 });
   return createSvgResponse(login.qrSvg);
 };
 
 const getQrSvgRoute = async (c: IContext) => {
-  try {
-    if (c.get("driver") === "tg") return await renderTgQrSvg(c);
-    const status = await getDriverStub(c).status();
-    if (!status.qr) return c.json({ error: "no QR code available" }, 404);
-    return createSvgResponse(renderQrSvg(status.qr));
-  } catch (error) {
-    const failure = classifyRpcError(error);
-    return c.json(failure.body, failure.status);
-  }
+  if (c.get("driver") === "tg") return renderTgQrSvg(c);
+  const status = await getDriverStub(c).status();
+  assertHttp(status.qr, { message: "no QR code available", status: 404 });
+  return createSvgResponse(renderQrSvg(status.qr));
 };
 
 export const createDriverControlRoutes = () =>
@@ -71,107 +66,102 @@ export const createDriverControlRoutes = () =>
 
 export const createDriverMessageReadRoutes = () =>
   new Hono<IBridgeHonoEnv>()
-    .get("/messages", (c) =>
-      respondWithRpc(c, () =>
-        getDriverStub(c).messages({
-          limit: readMessageLimit(c),
-          chat: parseChatQuery(c.req.query("chat")),
-        }),
-      ),
-    )
-    .get("/chats", (c) =>
-      respondWithRpc(c, () => getDriverStub(c).chats(readMessageLimit(c))),
-    )
-    .get("/events", (c) => {
-      const stub = getDriverStub(c);
+    .get("/messages", validateQuery({ schema: messageQuerySchema }), (c) => {
+      const query = c.req.valid("query");
       return respondWithRpc(c, () =>
-        stub.events({
-          since: parseSinceQuery(c.req.query("since")),
-          limit: readEventLimit(c),
-          kinds: parseKindsQuery(c.req.query("kinds")),
-          chat: parseChatQuery(c.req.query("chat")),
+        getDriverStub(c).messages({ limit: query.limit, chat: query.chat }),
+      );
+    })
+    .get("/chats", validateQuery({ schema: chatsQuerySchema }), (c) => {
+      const query = c.req.valid("query");
+      return respondWithRpc(c, () => getDriverStub(c).chats(query.limit));
+    })
+    .get("/events", validateQuery({ schema: eventQuerySchema }), (c) => {
+      const query = c.req.valid("query");
+      return respondWithRpc(c, () =>
+        getDriverStub(c).events({
+          since: query.since,
+          limit: query.limit,
+          kinds: query.kinds,
+          chat: query.chat,
         }),
       );
     })
-    .get("/event-log", (c) =>
-      respondWithRpc(c, () => getDriverStub(c).eventLog(readEventLimit(c))),
-    );
+    .get("/event-log", validateQuery({ schema: eventLogQuerySchema }), (c) => {
+      const query = c.req.valid("query");
+      return respondWithRpc(c, () => getDriverStub(c).eventLog(query.limit));
+    });
 
 export const createDriverMessageWriteRoutes = () =>
   new Hono<IBridgeHonoEnv>()
-    .post("/send", (c) =>
-      handleJsonBodyRoute(c, parseSendInput, (stub, input) => stub.send(input)),
+    .post("/send", validateJson({ schema: sendBodySchema }), (c) =>
+      respondWithRpc(c, () => getDriverStub(c).send(c.req.valid("json"))),
     )
-    .post("/edit", (c) =>
-      handleJsonBodyRoute(c, parseEditInput, (stub, input) => stub.edit(input)),
+    .post("/edit", validateJson({ schema: editBodySchema }), (c) =>
+      respondWithRpc(c, () => getDriverStub(c).edit(c.req.valid("json"))),
     )
-    .post("/delete", (c) =>
-      handleJsonBodyRoute(c, parseDeleteInput, (stub, input) =>
-        stub.deleteMessage(input),
+    .post("/delete", validateJson({ schema: deleteBodySchema }), (c) =>
+      respondWithRpc(c, () =>
+        getDriverStub(c).deleteMessage(c.req.valid("json")),
       ),
     )
-    .post("/react", (c) =>
-      handleJsonBodyRoute(c, parseReactInput, (stub, input) =>
-        stub.react(input),
-      ),
+    .post("/react", validateJson({ schema: reactBodySchema }), (c) =>
+      respondWithRpc(c, () => getDriverStub(c).react(c.req.valid("json"))),
     )
-    .post("/read", (c) =>
-      handleJsonBodyRoute(c, parseReadInput, (stub, input) =>
-        stub.markRead(input),
-      ),
+    .post("/read", validateJson({ schema: readBodySchema }), (c) =>
+      respondWithRpc(c, () => getDriverStub(c).markRead(c.req.valid("json"))),
     )
-    .post("/typing", (c) =>
-      handleJsonBodyRoute(c, parseTypingInput, (stub, input) =>
-        stub.typing(input),
-      ),
+    .post("/typing", validateJson({ schema: typingBodySchema }), (c) =>
+      respondWithRpc(c, () => getDriverStub(c).typing(c.req.valid("json"))),
     );
-
-const drainMediaRoute = async (c: IContext) => {
-  const parsed = parseLimitBody(await c.req.text());
-  if (!parsed.ok) return c.json({ error: "invalid limit" }, 400);
-  return respondWithRpc(c, async () => ({
-    queued: await getDriverStub(c).drainMedia(parsed.limit),
-  }));
-};
-
-const retryMediaRoute = async (c: IContext) => {
-  const parsed = parseLimitBody(await c.req.text());
-  if (!parsed.ok) return c.json({ error: "invalid limit" }, 400);
-  return respondWithRpc(c, async () => ({
-    retried: await getDriverStub(c).retryMedia(parsed.limit),
-  }));
-};
 
 export const createDriverMediaRoutes = () =>
   new Hono<IBridgeHonoEnv>()
-    .get("/media", (c) =>
-      respondWithRpc(c, () =>
-        getDriverStub(c).media({
-          limit: readMessageLimit(c),
-          chat: parseChatQuery(c.req.query("chat")),
-        }),
-      ),
-    )
+    .get("/media", validateQuery({ schema: messageQuerySchema }), (c) => {
+      const query = c.req.valid("query");
+      return respondWithRpc(c, () =>
+        getDriverStub(c).media({ limit: query.limit, chat: query.chat }),
+      );
+    })
     .get("/media/stats", (c) =>
       respondWithRpc(c, () => getDriverStub(c).mediaStats()),
     )
-    .get("/media/file", (c) => getMediaFileRoute(c))
-    .post("/media/drain", (c) => drainMediaRoute(c))
-    .post("/media/retry", (c) => retryMediaRoute(c));
+    .get(
+      "/media/file",
+      validateQuery({
+        schema: mediaFileQuerySchema,
+        message: "chat and id are required",
+      }),
+      (c) => getMediaFileRoute(c, c.req.valid("query")),
+    )
+    .post(
+      "/media/drain",
+      validateJson({ schema: limitBodySchema, message: "invalid limit" }),
+      (c) =>
+        respondWithRpc(c, async () => ({
+          queued: await getDriverStub(c).drainMedia(c.req.valid("json")),
+        })),
+    )
+    .post(
+      "/media/retry",
+      validateJson({ schema: limitBodySchema, message: "invalid limit" }),
+      (c) =>
+        respondWithRpc(c, async () => ({
+          retried: await getDriverStub(c).retryMedia(c.req.valid("json")),
+        })),
+    );
 
 export const createDriverWebhookRoutes = () =>
   new Hono<IBridgeHonoEnv>()
     .get("/webhooks", (c) =>
       respondWithRpc(c, () => getDriverStub(c).listWebhooks()),
     )
-    .post("/webhooks", (c) =>
-      handleJsonBodyRoute(c, parseWebhookInput, (stub, input) =>
-        stub.subscribe(input),
-      ),
+    .post("/webhooks", validateJson({ schema: webhookBodySchema }), (c) =>
+      respondWithRpc(c, () => getDriverStub(c).subscribe(c.req.valid("json"))),
     )
-    .post("/webhooks/delete", (c) =>
-      handleJsonBodyRoute(c, parseIdInput, (stub, input) =>
-        stub.unsubscribe(input.id),
+    .post("/webhooks/delete", validateJson({ schema: idBodySchema }), (c) =>
+      respondWithRpc(c, () =>
+        getDriverStub(c).unsubscribe(c.req.valid("json").id),
       ),
     );
 
