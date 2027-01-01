@@ -37,7 +37,7 @@ import type {
   IBridgeSendResult,
 } from "../core/types.ts";
 import { isRecord } from "../core/utils.ts";
-import { decodeBase64, encodeBase64 } from "./bytes.ts";
+import { decodeBase64, encodeBase64 } from "../core/base64.ts";
 import { classifyTgError, type ITgErrorInfo } from "./errors.ts";
 import {
   mapMessage,

@@ -5,8 +5,8 @@ description: Code patterns and contracts for contributing to the chat-dob monore
 
 # chat-dob contributor
 
-Load `AGENTS.md`, every `.agents/rules/*.md`, then this file. Copy the patterns
-here instead of inventing new shapes.
+Load `AGENTS.md`, `GLOSSARY.md`, every `.agents/rules/*.md`, then this file.
+Copy the patterns here instead of inventing new shapes.
 
 ## Repo commands
 
@@ -16,6 +16,8 @@ bun run check                       # lint + format:check + typecheck + 95% cove
 bun test tests/store.test.ts        # one file
 bun run test:coverage               # lcov + 95% coverage gate
 bun run test:mutation               # Stryker mutation testing
+bun run test:tla                    # TLA-ts model checks (models/*.tla.ts)
+bun run typecheck:models            # typecheck model files
 bunx oxlint packages/chat-dob/src   # narrow lint
 bunx oxfmt packages/chat-dob/src    # format a subtree
 bun run build                       # packages/chat-dob -> dist/

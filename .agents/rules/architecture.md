@@ -14,7 +14,10 @@ flowchart LR
   T --> B
   B --> S[(DO SQLite<br/>events/messages/media/webhooks)]
   B -->|HMAC webhooks + cursor pull| C["Chat SDK adapter / pi-durable glue"]
-  B -->|HTTP| A["apps/bridge<br/>Hono API + UI"]
+  B -->|HTTP| A["apps/bridge<br/>Hono API + UI + RAG routes"]
+  B -->|Corpus export| CW["CorpusExportWorkflow"] --> CB[(CORPUS_BUCKET)]
+  CW -->|RagIndexWorkflow| IDX[(AI Search Corpus Index)]
+  A -->|search / ask| IDX
 ```
 
 - `src/core` — transport-agnostic only. No imports from `src/whatsapp`,
@@ -29,8 +32,77 @@ flowchart LR
 - `src/agents` — Cloudflare Agents and `pi-durable` glue. May import `src/core`
   and type-only from `agents` / `@earendil-works/pi-*`. Must not import driver
   internals; it talks to bridges through `IBridgeClient`.
+- `src/rag` — transport-agnostic Corpus/Conversion helpers (`corpus.ts`,
+  `formats.ts`, `rtf.ts`, `zip.ts`, `rag.ts`) and runtime Workflows
+  (`corpus-workflow.ts`, `rag-index-workflow.ts`, exported via
+  `workflows.ts`). Pure `./rag` must not import `cloudflare:workers`; only
+  `./rag/workflows` may. May import `src/core`; never imports drivers beyond
+  workflow RPC stubs.
 - `apps/bridge` — deployable Worker. Imports the SDK through the package name
   `@rusintez/chat-dob` (workspace), never deep source paths.
+- `models` — TLA-ts models. Import only side-effect-free core/rag helpers
+  (never `whatsapp/media.ts`, which pulls Baileys into the generated spec);
+  keep models bounded with literal unions and short functions.
+
+## Vocabulary and Tenancy
+
+- `GLOSSARY.md` is canonical: Tenant, Linked Account, Driver, Chat, Message,
+  Attachment, Corpus, Conversion, Corpus Index. Use those terms in prose and
+  new code. Existing public identifiers keep legacy names: `BRIDGE_ID` and
+  `bridgeId` are the Tenant id, `WaBridge`/`TgBridge` are Durable Objects for
+  one Linked Account, and `driver` values `wa`/`tg` are Drivers.
+- One Tenant can have several WhatsApp and several Telegram Linked Accounts;
+  the current code runs one Linked Account per Driver per Tenant keyed by the
+  DO name. Do not assume a Tenant has only one Linked Account in new models.
+- Normalize every tenant id with helpers in `core/tenancy.ts`:
+  `normalizeTenantId` trims and defaults blanks to `default`;
+  `resolveWorkflowTenantId` prefers the workflow job's `tenantId` and falls
+  back to `BRIDGE_ID` only when the job field is nullish.
+- R2 media keys are `media/<tenantId>/<chat>/<messageId>.<ext>` via
+  `getMediaObjectKey` in `core/media-key.ts`; each segment is sanitized with
+  `sanitizeKeyPart` in `core/key-part.ts` (`[a-zA-Z0-9._-]`, max 100 chars,
+  `unknown` fallback).
+- Media workflow ids hash `<tenantId>:<chat>:<messageId>`
+  (`formatMediaWorkflowInput` + `createMediaWorkflowId`), and the workflow
+  payload is `IBridgeMediaWorkflowJob` (`IBridgeMediaJob` plus `tenantId`).
+  Keep optional `tenantId` off `IBridgeMediaJob` so DO `sql.exec` rows stay
+  `SqlStorageValue` compatible.
+- Chat SDK thread ids carry the tenant id (`wa:<bridgeId>:...`,
+  `tg:<bridgeId>:...` legacy field names); adapters reject batches and threads
+  from another tenant id.
+
+## Corpus and RAG
+
+- `core/store.ts` owns media conversion columns
+  (`conversion_status|tokens|error|model`) with `ALTER TABLE` migration in
+  `initBridgeSchema`, plus `exportMessageGroups`, `exportMediaGroups`,
+  `setMediaConversion`, and `mediaConversionStats`. `BridgeDO` exposes them on
+  `IBridgeRpc` for Workflows.
+- Corpus keys are tenant/driver scoped via `src/rag/corpus.ts`:
+  `corpus/<tenantId>/<driver>/chats/<chat>/<month>.md`,
+  `corpus/<tenantId>/<driver>/attachments/<chat>/<month>.md`, and
+  `rag-cache/<tenantId>/<driver>/attachments/<chat>/<messageId>.json`. Corpus
+  reads and index prefixes must pass `isKeyWithinCorpusScope` /
+  `isCorpusPrefixAllowed`; never expose other tenants' prefixes.
+- AI Search metadata has five fields only: `tenant`, `driver`, `chat`,
+  `source` (`messages` | `attachments`), `month` (`YYYY-MM`). `buildRagFilters`
+  always includes `tenant` and `driver`; search/ask handlers must pass the
+  route Tenant and Driver.
+- `getConversionPlan` routes Attachments: `to-markdown` (Workers AI:
+  PDF/images/HTML/XML/CSV/DOCX/XLSX/ODS/ODT/Numbers, 4 MiB), `text` (2 MiB),
+  `rtf` (2 MiB), `pptx`/`odp` (zip XML, 10 MiB), `audio` (Whisper, 20 MiB),
+  or `skip` (video/poll/other/unsupported/oversized). Low-text images use
+  Moondream OCR; low-text PDFs use the AI Search OCR instance. Zip/PDF
+  extraction stays bounded; do not add unbounded zip reads.
+- `CorpusExportWorkflow` (WA reads R2, TG downloads via DO RPC) writes Corpus
+  docs, caches successful Conversions, reports status to the owning DO, and
+  starts `RagIndexWorkflow`. `RagIndexWorkflow` uploads under the tenant/driver
+  prefix with filtered metadata. Both workflow modules import
+  `cloudflare:workers` and are excluded from unit coverage; keep their logic
+  in pure `rag/*` helpers with tests.
+- Environment/bindings: `CORPUS_BUCKET`, `CORPUS_WORKFLOW`, `RAG_WORKFLOW`,
+  `AI`, `AI_SEARCH`, optional `RAG_INSTANCE_ID` / `RAG_OCR_INSTANCE_ID`.
+  Missing bindings must return 503 via `assertHttp`, not crash.
 
 ## Event log contract
 
@@ -70,8 +142,9 @@ delivery flush, and default unsupported-feature errors. Drivers implement:
 - optional hooks: `driverActivityAt()`, `driverLastFrameAt()`,
   `driverCapabilities()`, `onOpen()`, `onAlarm()`
 - RPC methods: `send`, `edit`, `deleteMessage`, `react`, `markRead`, `typing`,
-  `drainMedia`, `retryMedia` (override only what the platform supports and
-  declare it in `driverCapabilities()`)
+  `drainMedia`, `retryMedia`, `exportMessageGroups`, `exportMediaGroups`,
+  `conversionStats`, `updateMediaConversion` (override only what the platform
+  supports and declare it in `driverCapabilities()`)
 
 Drivers persist through `this.persistBatch({ events, rows, chats, media })` in
 one transaction. Drivers call `this.noteClose(status)` and
@@ -193,3 +266,14 @@ Environment variables read by core use the `BRIDGE_*` prefix and are parsed via
 - README and docs must state that WhatsApp/Telegram bridges use unofficial
   user-account APIs, can get accounts limited, and are for the operator's own
   accounts.
+
+## Formal models
+
+- `models/*.tla.ts` call the real core helpers; when a pure helper changes,
+  rerun `bun run test:tla` and `bun run typecheck:models`.
+- Invariants must be expected to hold (`true`) in every reachable state;
+  parameterized boolean exports are only throw-checks. Bound state with
+  literal-union types or `TLA.constraint`, collapse irrelevant order with
+  `TLA.view`, and never add guards that hide bugs.
+- Pure helpers used by models live in `core` without Baileys/Cloudflare
+  imports (`core/tenancy.ts`, `core/media-key.ts`, `core/connection-policy.ts`).

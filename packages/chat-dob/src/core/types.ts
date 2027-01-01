@@ -120,6 +120,11 @@ export type IBridgeMediaStored = IBridgeMediaJob & {
   readonly participant: string | null;
 };
 
+/** Workflow payload: the job plus its owning tenant id. */
+export type IBridgeMediaWorkflowJob = IBridgeMediaJob & {
+  readonly tenantId?: string;
+};
+
 export type IBridgeMediaRow = {
   readonly chat: string;
   readonly messageId: string;
@@ -133,6 +138,72 @@ export type IBridgeMediaRow = {
   readonly error: string | null;
   readonly ts: number;
   readonly updatedAt: number;
+};
+
+export type IBridgeMediaConversionStatus = "done" | "error" | "skipped";
+
+export type IBridgeMediaConversionResult = {
+  readonly status: IBridgeMediaConversionStatus;
+  readonly text: string | null;
+  readonly error: string | null;
+  readonly tokens: number | null;
+  readonly model: string;
+};
+
+export type IBridgeMediaConversionCount = {
+  readonly status: string;
+  readonly n: number;
+  readonly tokens: number;
+};
+
+export type IBridgeCorpusGroupCursor = {
+  readonly chat: string;
+  readonly month: string;
+};
+
+export type IBridgeCorpusMessageRow = IBridgeMessageRow & {
+  readonly chatName: string | null;
+};
+
+export type IBridgeCorpusMessageGroup = {
+  readonly chat: string;
+  readonly chatName: string | null;
+  readonly month: string;
+  readonly rows: readonly IBridgeCorpusMessageRow[];
+};
+
+export type IBridgeCorpusMessageGroupsPage = {
+  readonly groups: readonly IBridgeCorpusMessageGroup[];
+  readonly cursor: IBridgeCorpusGroupCursor | null;
+  readonly done: boolean;
+};
+
+export type IBridgeCorpusMediaRow = {
+  readonly chat: string;
+  readonly chatName: string | null;
+  readonly messageId: string;
+  readonly kind: IBridgeMediaKind;
+  readonly mime: string | null;
+  readonly fileName: string | null;
+  readonly size: number | null;
+  readonly r2Key: string | null;
+  readonly ts: number;
+  readonly fromMe: boolean;
+  readonly participant: string | null;
+  readonly body: string | null;
+};
+
+export type IBridgeCorpusMediaGroup = {
+  readonly chat: string;
+  readonly chatName: string | null;
+  readonly month: string;
+  readonly rows: readonly IBridgeCorpusMediaRow[];
+};
+
+export type IBridgeCorpusMediaGroupsPage = {
+  readonly groups: readonly IBridgeCorpusMediaGroup[];
+  readonly cursor: IBridgeCorpusGroupCursor | null;
+  readonly done: boolean;
 };
 
 export type IBridgeMediaCounts = {
@@ -261,6 +332,24 @@ export type IBridgeRpc = {
   }): Promise<void>;
   drainMedia(limit: number): Promise<number>;
   retryMedia(limit: number): Promise<number>;
+  exportMessageGroups(args: {
+    cursor: IBridgeCorpusGroupCursor | null;
+    limit: number;
+  }): Promise<IBridgeCorpusMessageGroupsPage>;
+  exportMediaGroups(args: {
+    cursor: IBridgeCorpusGroupCursor | null;
+    limit: number;
+    storedOnly?: boolean | undefined;
+  }): Promise<IBridgeCorpusMediaGroupsPage>;
+  conversionStats(): Promise<IBridgeMediaConversionCount[]>;
+  updateMediaConversion(args: {
+    chat: string;
+    id: string;
+    status: string;
+    tokens: number | null;
+    error: string | null;
+    model: string | null;
+  }): Promise<void>;
   listWebhooks(): Promise<IBridgeWebhookRow[]>;
   subscribe(args: IBridgeSubscribeInput): Promise<IBridgeWebhookRow>;
   unsubscribe(id: string): Promise<IBridgeOk>;

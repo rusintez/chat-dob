@@ -13,6 +13,7 @@ import type {
   IBridgeMediaJob,
   IBridgeMediaKind,
 } from "../core/types.ts";
+import { formatMediaWorkflowInput } from "../core/tenancy.ts";
 import type { IWaMediaKind } from "./wa-types.ts";
 
 const CDN = "https://mmg.whatsapp.net";
@@ -27,17 +28,6 @@ const MEDIA_INFO: Record<string, string> = {
   video: "WhatsApp Video Keys",
   audio: "WhatsApp Audio Keys",
   document: "WhatsApp Document Keys",
-};
-
-const EXT_BY_MIME: Record<string, string> = {
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-  "video/mp4": "mp4",
-  "audio/ogg": "ogg",
-  "audio/mpeg": "mp3",
-  "application/pdf": "pdf",
-  "text/plain": "txt",
 };
 
 type IMediaContent = {
@@ -165,13 +155,16 @@ export const extractMedia = (message: WAMessage): IBridgeMediaDraft | null => {
 };
 
 export const createMediaWorkflowId = async ({
+  tenantId,
   chat,
   messageId,
 }: {
+  tenantId?: string | undefined;
   chat: string;
   messageId: string;
 }) => {
-  const data = new TextEncoder().encode(`${chat}:${messageId}`);
+  const input = formatMediaWorkflowInput({ tenantId, chat, messageId });
+  const data = new TextEncoder().encode(input);
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
   const hex = Array.from(digest)
     .map((byte) => byte.toString(16).padStart(2, "0"))
@@ -179,23 +172,7 @@ export const createMediaWorkflowId = async ({
   return `media-${hex.slice(0, 32)}`;
 };
 
-const sanitizePart = (value: string) => {
-  return value.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 100) || "unknown";
-};
-
-const getExtensionFor = (job: IBridgeMediaJob) => {
-  const dot = job.fileName?.lastIndexOf(".") ?? -1;
-  if (job.fileName && dot > 0) {
-    return sanitizePart(job.fileName.slice(dot + 1).toLowerCase());
-  }
-  return job.mime ? (EXT_BY_MIME[job.mime.toLowerCase()] ?? "") : "";
-};
-
-export const getMediaObjectKey = (job: IBridgeMediaJob) => {
-  const ext = getExtensionFor(job);
-  const suffix = ext ? `.${ext}` : "";
-  return `media/${sanitizePart(job.chat)}/${sanitizePart(job.messageId)}${suffix}`;
-};
+export { getMediaObjectKey } from "../core/media-key.ts";
 
 const isWhatsAppHost = (hostname: string) => {
   return hostname === "whatsapp.net" || hostname.endsWith(".whatsapp.net");

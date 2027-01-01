@@ -38,6 +38,7 @@ function printNextSteps() {
   console.log(`Next steps:
   1. bun run --filter @rusintez/chat-dob build
   2. (cd apps/bridge && bunx wrangler r2 bucket create chat-dob-media)
+     (cd apps/bridge && bunx wrangler r2 bucket create chat-dob-corpus)
   3. (cd apps/bridge && bunx wrangler dev)
   4. open http://localhost:8787/qr and paste the token from .dev.vars
   5. task pair   # or POST /start, then scan the QR from /qr

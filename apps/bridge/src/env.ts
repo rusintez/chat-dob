@@ -1,8 +1,14 @@
 import type {
   IBridgeDriverChoice,
-  IBridgeMediaJob,
+  IBridgeMediaWorkflowJob,
   IBridgeRpc,
 } from "@rusintez/chat-dob";
+import type { IRagAi, IRagAiSearchNamespace } from "@rusintez/chat-dob/rag";
+import type {
+  ICorpusExportParams,
+  IRagCorpusBucket,
+  IRagIndexParams,
+} from "@rusintez/chat-dob/rag/workflows";
 import type {
   ITgCreatedGroup,
   ITgDownloadedMedia,
@@ -71,7 +77,14 @@ export type IEnv = {
   readonly WA_SYNC: IWaSyncNamespace;
   readonly TG_SYNC?: ITgSyncNamespace | undefined;
   readonly MEDIA_BUCKET: IMediaBucket;
-  readonly MEDIA_WORKFLOW: Workflow<IBridgeMediaJob>;
+  readonly MEDIA_WORKFLOW: Workflow<IBridgeMediaWorkflowJob>;
+  readonly CORPUS_BUCKET?: IRagCorpusBucket | undefined;
+  readonly CORPUS_WORKFLOW?: Workflow<ICorpusExportParams> | undefined;
+  readonly RAG_WORKFLOW?: Workflow<IRagIndexParams> | undefined;
+  readonly AI?: IRagAi | undefined;
+  readonly AI_SEARCH?: IRagAiSearchNamespace | undefined;
+  readonly RAG_INSTANCE_ID?: string | undefined;
+  readonly RAG_OCR_INSTANCE_ID?: string | undefined;
   readonly BRIDGE_TOKEN?: string | undefined;
   readonly BRIDGE_ID?: string | undefined;
   readonly BRIDGE_DRIVER?: string | undefined;
@@ -88,6 +101,7 @@ export type IEnv = {
   readonly TG_MEDIA_MAX_BYTES?: string | undefined;
 };
 
+/** Legacy env names: `BRIDGE_ID` and `resolveBridgeId` name the tenant id. */
 export const DEFAULT_BRIDGE_ID = "default";
 
 export const resolveBridgeId = (env: IEnv) => {

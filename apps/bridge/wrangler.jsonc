@@ -38,6 +38,7 @@
 
   "r2_buckets": [
     { "binding": "MEDIA_BUCKET", "bucket_name": "chat-dob-media" },
+    { "binding": "CORPUS_BUCKET", "bucket_name": "chat-dob-corpus" },
   ],
   "workflows": [
     {
@@ -45,7 +46,20 @@
       "binding": "MEDIA_WORKFLOW",
       "class_name": "MediaWorkflow",
     },
+    {
+      "name": "chat-dob-corpus",
+      "binding": "CORPUS_WORKFLOW",
+      "class_name": "CorpusExportWorkflow",
+    },
+    {
+      "name": "chat-dob-rag-index",
+      "binding": "RAG_WORKFLOW",
+      "class_name": "RagIndexWorkflow",
+    },
   ],
+
+  "ai": { "binding": "AI" },
+  "ai_search_namespaces": [{ "binding": "AI_SEARCH", "namespace": "default" }],
 
   // First history import decodes a lot of protobuf on the DO; needs Workers Paid.
   "limits": { "cpu_ms": 300000, "subrequests": 10000 },
@@ -56,9 +70,12 @@
     // `x-chat-dob-driver` header. Telegram needs TG_API_ID and TG_API_HASH as
     // secrets; `/telegram/*` routes are always available when TG_SYNC is bound.
     "BRIDGE_DRIVER": "wa",
-    // Keep in sync with the workflow env: the media Workflow reports back to
-    // the Durable Object named BRIDGE_ID.
+    // Legacy name for the tenant id. Media workflows carry their own tenantId;
+    // this is the env fallback and the Durable Object name for both drivers.
     "BRIDGE_ID": "default",
+    // AI Search instance ids for the corpus index and OCR fallback.
+    "RAG_INSTANCE_ID": "chat-dob-rag",
+    "RAG_OCR_INSTANCE_ID": "chat-dob-rag-ocr",
     "BRIDGE_ALARM_INTERVAL_MS": "60000",
     "BRIDGE_RECONNECT_DELAY_MS": "3000",
     // Reset an open socket with no inbound frames for this long (Baileys pings every 30s).

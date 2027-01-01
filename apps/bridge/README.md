@@ -1,10 +1,11 @@
 # chat-dob bridge app
 
 Deployable Cloudflare Worker for a chat-dob bridge: Hono JSON API, log UI,
-QR pairing page, webhook management, R2 media streaming, and media Workflow
-binding. Runs the WhatsApp driver (`WaBridge`) and the Telegram MTProto
-driver (`TgBridge`) side by side; `BRIDGE_DRIVER` only picks the default for
-generic routes. Clone-and-deploy; no credentials are baked in.
+QR pairing page, webhook management, R2 media streaming, media Workflow,
+Corpus export/Conversion Workflow, and AI Search Corpus Index routes. Runs
+the WhatsApp driver (`WaBridge`) and the Telegram MTProto driver (`TgBridge`)
+side by side; `BRIDGE_DRIVER` only picks the default for generic routes.
+Clone-and-deploy; no credentials are baked in.
 
 > WhatsApp (and Telegram) bridges use unofficial client libraries against
 > personal accounts. Accounts can be limited or banned. Use only your own
@@ -29,6 +30,7 @@ bun install
 bun run --filter @rusintez/chat-dob build
 node apps/bridge/scripts/bootstrap.mjs
 cd apps/bridge && bunx wrangler r2 bucket create chat-dob-media
+cd apps/bridge && bunx wrangler r2 bucket create chat-dob-corpus
 cd apps/bridge && bunx wrangler dev
 ```
 
@@ -61,7 +63,9 @@ reconnect have been verified live; QR/phone/2FA login and inbound messages from
 other accounts are still unverified. Use a spare account first.
 
 Both drivers are first-class APIs: `/api/whatsapp/*` and `/api/telegram/*`
-always target that driver, independent of deployment config. The legacy flat
+always target that driver, independent of deployment config. Corpus and RAG
+routes follow the same rule, so search/ask and exports are scoped to that
+Tenant (from `BRIDGE_ID`) and Driver. The legacy flat
 routes (`/status`, `/start`, `/send`, ...) default to `BRIDGE_DRIVER` (`wa` in
 the shipped config) and can be pointed at a driver per request:
 
@@ -118,8 +122,26 @@ Per-driver API: every endpoint exists under `/api/whatsapp/*` and
 - `GET /media/file?chat=&id=` (WhatsApp: streams from R2; Telegram: bounded
   on-demand download decoded to bytes)
 - `POST /media/drain {limit?}`, `POST /media/retry {limit?}`
+- `GET /media/conversion-stats`, `POST /media/test?mode=whisper|ocr`
 - `GET /webhooks`, `POST /webhooks {url,secret,kinds?}`,
   `POST /webhooks/delete {id}`
+
+Corpus and RAG routes (also under `/api/whatsapp/*` and `/api/telegram/*`):
+
+- `POST /corpus/export`, `GET /corpus/status?id=`
+- `GET /corpus/object?key=`, `GET /corpus/list?prefix=&cursor=&limit=`
+  (keys and prefixes must stay inside `corpus/<tenant>/<driver>/`)
+- `POST /rag/setup`, `GET /rag/status`
+- `GET /rag/search?q=&chat=&source=&monthFrom=&monthTo=&limit=`
+- `GET /rag/ask?q=&chat=&source=&monthFrom=&monthTo=&limit=`
+- `POST /rag/index?prefix=`, `GET /rag/index/status?id=`
+  (`prefix` must stay inside `corpus/<tenant>/<driver>/`)
+
+Search and ask always filter by the route Tenant and Driver, plus optional
+`chat`, `source` (`messages` | `attachments`), and UTC month range. `source`
+must be `messages` or `attachments`; months use `YYYY-MM`. Conversion
+coverage matches the SDK: `toMarkdown` formats, native text/RTF/PPTX/ODP,
+Whisper audio, and OCR fallbacks; video/poll/other are metadata-only.
 
 Telegram extras, under `/api/telegram/*` and as legacy `/telegram/*`:
 
@@ -173,10 +195,20 @@ with method/path only, never body contents or secrets.
 - `TG_SYNC` — Durable Object namespace (`TgBridge`, SQLite class)
 - `MEDIA_BUCKET` — R2 bucket `chat-dob-media`
 - `MEDIA_WORKFLOW` — Workflow `chat-dob-media` (`MediaWorkflow`)
+- `CORPUS_BUCKET` — R2 bucket `chat-dob-corpus`
+- `CORPUS_WORKFLOW` — Workflow `chat-dob-corpus` (`CorpusExportWorkflow`)
+- `RAG_WORKFLOW` — Workflow `chat-dob-rag-index` (`RagIndexWorkflow`)
+- `AI` — Workers AI binding (Conversions, Whisper, OCR)
+- `AI_SEARCH` — AI Search namespace binding (`default`)
 - `BRIDGE_DRIVER` — default driver for the legacy flat routes: `wa` (default)
   or `tg`; override per request with `?driver=` or `x-chat-dob-driver`
-- `BRIDGE_ID` — Durable Object name, default `default` (also read by the
-  media Workflow so it reports back to the same object)
+- `BRIDGE_ID` — legacy name for the Tenant id, default `default`; also the
+  Durable Object name for both drivers and the workflow env fallback. Media
+  jobs include their owning `tenantId` in the workflow payload, so the
+  Workflow reports back to that Tenant and only falls back to `BRIDGE_ID` for
+  payloads without one.
+- `RAG_INSTANCE_ID`, `RAG_OCR_INSTANCE_ID` — AI Search instance ids (defaults
+  `chat-dob-rag`, `chat-dob-rag-ocr`)
 - `BRIDGE_TOKEN` — secret, optional in local dev
 - `TG_API_ID`, `TG_API_HASH` — secrets for the Telegram driver
 
@@ -192,6 +224,10 @@ built SDK package instead of source files:
   "baileys-core": "../../packages/chat-dob/dist/vendor/baileys-core/index.js"
 }
 ```
+
+After deploying with the AI and AI Search bindings, run `POST /rag/setup`
+(authenticated) once to create the Corpus Index and OCR instances. Then
+`POST /api/<driver>/corpus/export` writes the Corpus and triggers indexing.
 
 Build the SDK (`bun run --filter @rusintez/chat-dob build`) before
 `wrangler dev` or `wrangler deploy`, otherwise those alias targets do not

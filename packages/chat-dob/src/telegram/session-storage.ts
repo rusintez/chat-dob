@@ -8,7 +8,7 @@ import type {
 } from "@mtcute/web";
 
 import type { ISql, ISqlRow } from "../core/sql.ts";
-import { decodeBase64, encodeBase64 } from "./bytes.ts";
+import { decodeBase64, encodeBase64 } from "../core/base64.ts";
 
 /**
  * mtcute session storage on Durable Object SQLite.

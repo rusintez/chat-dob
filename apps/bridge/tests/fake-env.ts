@@ -4,6 +4,12 @@ import type {
   IBridgeStatus,
   IBridgeWebhookRow,
 } from "@rusintez/chat-dob";
+import type { IRagAi, IRagAiSearchNamespace } from "@rusintez/chat-dob/rag";
+import type {
+  ICorpusExportParams,
+  IRagCorpusBucket,
+  IRagIndexParams,
+} from "@rusintez/chat-dob/rag/workflows";
 import type { ITgLoginStatus } from "@rusintez/chat-dob/telegram";
 
 import type {
@@ -36,6 +42,13 @@ export type IFakeEnvOptions = {
   readonly token?: string;
   readonly bucket?: IMediaBucket;
   readonly bridgeId?: string;
+  readonly corpusBucket?: IRagCorpusBucket;
+  readonly corpusWorkflow?: Workflow<ICorpusExportParams>;
+  readonly ragWorkflow?: Workflow<IRagIndexParams>;
+  readonly ai?: IRagAi;
+  readonly aiSearch?: IRagAiSearchNamespace;
+  readonly ragInstanceId?: string;
+  readonly ragOcrInstanceId?: string;
 };
 
 const BASE_STATUS: IBridgeStatus = {
@@ -162,6 +175,23 @@ export const createFakeStub = (
     },
     drainMedia: (limit) => record("drainMedia", limit, 2),
     retryMedia: (limit) => record("retryMedia", limit, 1),
+    exportMessageGroups: (args) =>
+      record("exportMessageGroups", args, {
+        groups: [],
+        cursor: null,
+        done: true,
+      }),
+    exportMediaGroups: (args) =>
+      record("exportMediaGroups", args, {
+        groups: [],
+        cursor: null,
+        done: true,
+      }),
+    conversionStats: () => record("conversionStats", undefined, []),
+    updateMediaConversion: (args) => {
+      calls.push({ method: "updateMediaConversion", args });
+      return Promise.resolve();
+    },
     listWebhooks: () => record("listWebhooks", undefined, []),
     subscribe: (args) => record("subscribe", args, createWebhookRow()),
     unsubscribe: (id) => record("unsubscribe", id, { ok: true }),
@@ -274,6 +304,23 @@ export const createFakeEnv = (options: IFakeEnvOptions = {}): IEnv => {
     },
     MEDIA_BUCKET: options.bucket ?? { get: async () => null },
     MEDIA_WORKFLOW: workflow,
+    ...(options.corpusBucket === undefined
+      ? {}
+      : { CORPUS_BUCKET: options.corpusBucket }),
+    ...(options.corpusWorkflow === undefined
+      ? {}
+      : { CORPUS_WORKFLOW: options.corpusWorkflow }),
+    ...(options.ragWorkflow === undefined
+      ? {}
+      : { RAG_WORKFLOW: options.ragWorkflow }),
+    ...(options.ai === undefined ? {} : { AI: options.ai }),
+    ...(options.aiSearch === undefined ? {} : { AI_SEARCH: options.aiSearch }),
+    ...(options.ragInstanceId === undefined
+      ? {}
+      : { RAG_INSTANCE_ID: options.ragInstanceId }),
+    ...(options.ragOcrInstanceId === undefined
+      ? {}
+      : { RAG_OCR_INSTANCE_ID: options.ragOcrInstanceId }),
     ...(tgNamespace === undefined ? {} : { TG_SYNC: tgNamespace }),
     ...(options.driver === undefined ? {} : { BRIDGE_DRIVER: options.driver }),
     ...(options.token === undefined ? {} : { BRIDGE_TOKEN: options.token }),

@@ -13,6 +13,8 @@ import {
   bumpMeta,
   countMessages,
   createWebhook,
+  exportMediaGroups,
+  exportMessageGroups,
   getMediaRecord,
   getMediaRow,
   getMeta,
@@ -28,11 +30,13 @@ import {
   listWebhooks,
   markMediaDone,
   markMediaError,
+  mediaConversionStats,
   getMediaCounts,
   getMediaKindStats,
   getMetaNumber,
   getMetaNumberOrNull,
   removeWebhook,
+  setMediaConversion,
   setMeta,
   setMetaIfChanged,
   upsertChats,
@@ -41,10 +45,14 @@ import {
   NO_CAPABILITIES,
   type IBridgeCapabilities,
   type IBridgeChatRow,
+  type IBridgeCorpusGroupCursor,
+  type IBridgeCorpusMediaGroupsPage,
+  type IBridgeCorpusMessageGroupsPage,
   type IBridgeEnv,
   type IBridgeEventDraft,
   type IBridgeEventRow,
   type IBridgeEventsPage,
+  type IBridgeMediaConversionCount,
   type IBridgeMediaDraft,
   type IBridgeMediaKindCount,
   type IBridgeMediaRow,
@@ -582,6 +590,58 @@ export abstract class BridgeDO<
   async retryMedia(limit: number): Promise<number> {
     void limit;
     throw new BridgeUnsupportedError("media retry");
+  }
+
+  async exportMessageGroups({
+    cursor,
+    limit,
+  }: {
+    cursor: IBridgeCorpusGroupCursor | null;
+    limit: number;
+  }): Promise<IBridgeCorpusMessageGroupsPage> {
+    return exportMessageGroups({ sql: this.sql, cursor, limit });
+  }
+
+  async exportMediaGroups({
+    cursor,
+    limit,
+    storedOnly,
+  }: {
+    cursor: IBridgeCorpusGroupCursor | null;
+    limit: number;
+    storedOnly?: boolean | undefined;
+  }): Promise<IBridgeCorpusMediaGroupsPage> {
+    return exportMediaGroups({ sql: this.sql, cursor, limit, storedOnly });
+  }
+
+  async conversionStats(): Promise<IBridgeMediaConversionCount[]> {
+    return mediaConversionStats(this.sql);
+  }
+
+  async updateMediaConversion({
+    chat,
+    id,
+    status,
+    tokens,
+    error,
+    model,
+  }: {
+    chat: string;
+    id: string;
+    status: string;
+    tokens: number | null;
+    error: string | null;
+    model: string | null;
+  }): Promise<void> {
+    setMediaConversion({
+      sql: this.sql,
+      chat,
+      id,
+      status,
+      tokens,
+      error,
+      model,
+    });
   }
 
   async listWebhooks(): Promise<IBridgeWebhookRow[]> {

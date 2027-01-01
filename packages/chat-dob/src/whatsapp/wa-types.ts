@@ -1,4 +1,4 @@
-import type { IBridgeEnv, IBridgeMediaJob } from "../core/types.ts";
+import type { IBridgeEnv, IBridgeMediaWorkflowJob } from "../core/types.ts";
 
 export type IWaMediaKind = "image" | "video" | "audio" | "document" | "sticker";
 
@@ -27,7 +27,7 @@ export type IWaWorkflowEnv = {
 };
 
 export type IWaBridgeEnv = IBridgeEnv & {
-  readonly MEDIA_WORKFLOW: Workflow<IBridgeMediaJob>;
+  readonly MEDIA_WORKFLOW: Workflow<IBridgeMediaWorkflowJob>;
   readonly MEDIA_BUCKET: R2Bucket;
   readonly WA_FULL_HISTORY?: string | undefined;
   readonly WA_PRESENCE_SUBSCRIBE?: string | undefined;

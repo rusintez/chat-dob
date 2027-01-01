@@ -35,13 +35,19 @@ Peer dependencies are optional and only needed for the matching subpath:
 - `./bridge` — `BridgeDO` base class (imports `cloudflare:workers`).
 - `./whatsapp` — `WaBridge`, `MediaWorkflow`, shims, normalization helpers.
 - `./telegram` — `TgBridge`, login RPC types, session storage, normalization.
+- `./rag` — runtime-safe Corpus doc/keys, Attachment Conversion planning and
+  native converters (text, RTF, PPTX, ODP, zip), audio/OCR helpers, and AI
+  Search config/filter/instance helpers.
+- `./rag/workflows` — `CorpusExportWorkflow`, `RagIndexWorkflow`, and workflow
+  env/params types (imports `cloudflare:workers`).
 - `./chat-sdk` — `createBridgeChatAdapter`, `ChatBridgeAdapter`.
 - `./agents` — `createBridgeInbox`, `createBridgeHarness`, bridge tools.
 - `./shims/ws`, `./shims/lru-cache` — workerd shims for Baileys aliases.
 - `./vendor/baileys-core` — patched Baileys wasm loader (use via Wrangler alias).
 
-The main entry is safe to import from tests and Node/Bun; only `./bridge`,
-`./whatsapp`, and `./telegram` need the Workers runtime.
+The main entry and `./rag` are safe to import from tests and Node/Bun; only
+`./bridge`, `./whatsapp`, `./telegram`, and `./rag/workflows` need the Workers
+runtime.
 
 ## Event and delivery contract
 
@@ -77,7 +83,8 @@ account owner wrote from their phone/client. Chat SDK consumers map
 
 ## WhatsApp driver
 
-Bind one `WaBridge` DO per bridge id. Requirements:
+Bind one `WaBridge` DO per Tenant (`BRIDGE_ID` / legacy `bridgeId`).
+Requirements:
 
 ```jsonc
 // wrangler.jsonc (consumer)
@@ -126,16 +133,20 @@ Environment:
 - `WA_PRESENCE_SUBSCRIBE=1` enables presence/typing subscriptions (recent 20
   chats, 100 total cap). Off by default to look like a quiet web client.
 - `WA_MEDIA_ALARM_LIMIT` (default 50; clamped to 100) media workflows per alarm.
-- `BRIDGE_ID` (workflow env; default `default`) must match the Durable Object
-  name used by the media workflow callbacks.
+- `BRIDGE_ID` (workflow env fallback; default `default`) is used only when a
+  workflow payload has no `tenantId`. Media jobs store the owning tenant id in
+  their payload, so callbacks route to the right DO even when one Workflow
+  deployment serves several tenants.
 
 Behavior notes: QR pairing is surfaced through `status().qr` (and the app's
 `/qr.svg`). The alarm is a watchdog plus recovery loop; Baileys keepalive pings
 keep the socket open between alarms. Media streams fetch → AES-CBC decrypt +
 HMAC verify → R2 (FixedLengthStream up to WhatsApp's 2 GiB ceiling); expired
-CDN responses call `refreshMedia` to ask the phone to re-upload. Defaults keep
-`markOnlineOnConnect: false` and do not mark chats read unless `markRead` is
-called.
+CDN responses call `refreshMedia` to ask the phone to re-upload. Stored media
+is tenant-scoped: R2 keys are `media/<tenantId>/<chat>/<messageId>.<ext>`
+(segments sanitized, up to 100 chars) and deterministic workflow ids hash
+`<tenantId>:<chat>:<messageId>`. Defaults keep `markOnlineOnConnect: false`
+and do not mark chats read unless `markRead` is called.
 
 ## Telegram driver
 
@@ -185,6 +196,71 @@ text send/edit/delete/react, photo + document send, media download, local
 outgoing persistence and events, and reconnect after a DO restart. Still
 unverified live: QR/phone/2FA login, inbound messages from other accounts, and
 very large media. Test with a spare account first.
+
+## Corpus and RAG
+
+`./rag` and `./rag/workflows` export a Tenant/Driver-scoped Corpus pipeline.
+Workflow deployments need these bindings:
+
+```jsonc
+// wrangler.jsonc (consumer)
+{
+  "r2_buckets": [
+    { "binding": "CORPUS_BUCKET", "bucket_name": "chat-dob-corpus" },
+  ],
+  "workflows": [
+    {
+      "name": "chat-dob-corpus",
+      "binding": "CORPUS_WORKFLOW",
+      "class_name": "CorpusExportWorkflow",
+    },
+    {
+      "name": "chat-dob-rag-index",
+      "binding": "RAG_WORKFLOW",
+      "class_name": "RagIndexWorkflow",
+    },
+  ],
+  "ai": { "binding": "AI" },
+  "ai_search_namespaces": [{ "binding": "AI_SEARCH", "namespace": "default" }],
+}
+```
+
+```ts
+import {
+  CorpusExportWorkflow,
+  RagIndexWorkflow,
+} from "@rusintez/chat-dob/rag/workflows";
+
+export { CorpusExportWorkflow, RagIndexWorkflow, WaBridge, TgBridge };
+```
+
+- Workflow params: `{ tenantId?, driver: "wa" | "tg", mode?: "backfill" }`
+  (`tenantId` defaults to `BRIDGE_ID` / `default`). The export workflow writes
+  message and attachment docs to `corpus/<tenantId>/<driver>/...`, caches
+  successful conversions at `rag-cache/<tenantId>/<driver>/attachments/<chat>/<messageId>.json`,
+  reports Conversion status/tokens to the owning DO, then starts
+  `RagIndexWorkflow` when `RAG_WORKFLOW` is bound.
+- `RagIndexWorkflow` uploads Corpus objects into the AI Search instance with
+  custom metadata fields (max 5): `tenant`, `driver`, `chat`, `source`
+  (`messages` | `attachments`), `month` (`YYYY-MM`).
+- `buildRagFilters` always includes `tenant` and `driver`; optional `chat`,
+  `source`, and month range narrow the search. Never query the index without
+  those tenancy fields.
+- AI Search instance ids: `RAG_INSTANCE_ID` (default `chat-dob-rag`) and
+  `RAG_OCR_INSTANCE_ID` (default `chat-dob-rag-ocr`). `ensureRagInstance` and
+  `ensureRagOcrInstance` create them on demand (`@cf/baai/bge-m3` embeddings,
+  hybrid vector+keyword, RRF, reranking, `@cf/meta/llama-3.3-70b-instruct-fp8-fast`).
+- Conversion planning (`getConversionPlan`): Workers AI `toMarkdown` for PDF,
+  images, HTML, XML, CSV, DOCX, XLSX family, ODS/ODT, Numbers (<= 4 MiB);
+  native text/code (<= 2 MiB), RTF (<= 2 MiB), PPTX/ODP zip XML (<= 10 MiB);
+  Whisper for audio/voice (<= 20 MiB); OCR fallback via Moondream for low-text
+  images and the OCR AI Search instance for low-text PDFs. Video, poll, and
+  other kinds are metadata-only; failures are cached only on success.
+- The DO store exposes `exportMessageGroups`, `exportMediaGroups`,
+  `conversionStats`, and `updateMediaConversion` for workflows; conversion
+  columns migrate automatically on existing DO SQLite databases.
+- See root `GLOSSARY.md` for canonical terms: Tenant, Linked Account, Driver,
+  Chat, Message, Attachment, Corpus, Conversion, Corpus Index.
 
 ## Vercel Chat SDK adapter
 

@@ -29,6 +29,7 @@ import type {
   IBridgeCapabilities,
   IBridgeMediaDraft,
   IBridgeMediaJob,
+  IBridgeMediaWorkflowJob,
   IBridgeMediaStored,
   IBridgeMessageRow,
   IBridgeOk,
@@ -68,7 +69,7 @@ type IMediaBatchResult = {
 
 type IMediaRequest = {
   readonly id: string;
-  readonly params: IBridgeMediaJob;
+  readonly params: IBridgeMediaWorkflowJob;
 };
 
 type IMediaRetryContent = {
@@ -324,13 +325,15 @@ export class WaBridge extends BridgeDO<IWaBridgeEnv> {
   private buildMediaRequests(
     jobs: readonly IBridgeMediaJob[],
   ): Promise<IMediaRequest[]> {
+    const tenantId = this.bridgeId();
     return Promise.all(
       jobs.map(async (job) => ({
         id: await createMediaWorkflowId({
+          tenantId,
           chat: job.chat,
           messageId: job.messageId,
         }),
-        params: job,
+        params: { ...job, tenantId },
       })),
     );
   }

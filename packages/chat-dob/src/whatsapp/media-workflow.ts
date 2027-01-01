@@ -4,7 +4,8 @@ import {
   type WorkflowStep,
 } from "cloudflare:workers";
 
-import type { IBridgeMediaJob } from "../core/types.ts";
+import type { IBridgeMediaWorkflowJob } from "../core/types.ts";
+import { resolveWorkflowTenantId } from "../core/tenancy.ts";
 import {
   MediaExpiredError,
   getMediaObjectKey,
@@ -19,9 +20,17 @@ export type IWaMediaWorkflowResult = {
   readonly error: string | null;
 };
 
-const getBridgeName = (env: IWaWorkflowEnv) => {
-  const name = env.BRIDGE_ID?.trim();
-  return name ? name : "default";
+const getTenantName = ({
+  env,
+  job,
+}: {
+  env: IWaWorkflowEnv;
+  job: IBridgeMediaWorkflowJob;
+}) => {
+  return resolveWorkflowTenantId({
+    tenantId: job.tenantId,
+    envTenantId: env.BRIDGE_ID,
+  });
 };
 
 type IMediaReport = {
@@ -38,12 +47,12 @@ const reportMedia = async ({
   report,
 }: {
   env: IWaWorkflowEnv;
-  job: IBridgeMediaJob;
+  job: IBridgeMediaWorkflowJob;
   report: IMediaReport;
 }) => {
   try {
     await env.WA_SYNC.get(
-      env.WA_SYNC.idFromName(getBridgeName(env)),
+      env.WA_SYNC.idFromName(getTenantName({ env, job })),
     ).updateMedia({
       chat: job.chat,
       id: job.messageId,
@@ -85,9 +94,9 @@ const buildPutBody = async ({
  */
 export class MediaWorkflow extends WorkflowEntrypoint<
   IWaWorkflowEnv,
-  IBridgeMediaJob
+  IBridgeMediaWorkflowJob
 > {
-  private async storeOnce(job: IBridgeMediaJob): Promise<IStoreResult> {
+  private async storeOnce(job: IBridgeMediaWorkflowJob): Promise<IStoreResult> {
     const key = getMediaObjectKey(job);
     const stream = await openMediaStream(job);
     try {
@@ -110,10 +119,10 @@ export class MediaWorkflow extends WorkflowEntrypoint<
   }
 
   private async refreshLocation(
-    job: IBridgeMediaJob,
-  ): Promise<IBridgeMediaJob> {
+    job: IBridgeMediaWorkflowJob,
+  ): Promise<IBridgeMediaWorkflowJob> {
     const stub = this.env.WA_SYNC.get(
-      this.env.WA_SYNC.idFromName(getBridgeName(this.env)),
+      this.env.WA_SYNC.idFromName(getTenantName({ env: this.env, job })),
     );
     const location: IWaMediaLocation = await stub.refreshMedia({
       chat: job.chat,
@@ -125,7 +134,9 @@ export class MediaWorkflow extends WorkflowEntrypoint<
     return { ...job, directPath: location.directPath, url: location.url };
   }
 
-  private async storeMedia(job: IBridgeMediaJob): Promise<IStoreResult> {
+  private async storeMedia(
+    job: IBridgeMediaWorkflowJob,
+  ): Promise<IStoreResult> {
     try {
       return await this.storeOnce(job);
     } catch (error) {
@@ -136,7 +147,7 @@ export class MediaWorkflow extends WorkflowEntrypoint<
   }
 
   override async run(
-    event: Readonly<WorkflowEvent<IBridgeMediaJob>>,
+    event: Readonly<WorkflowEvent<IBridgeMediaWorkflowJob>>,
     step: WorkflowStep,
   ): Promise<IWaMediaWorkflowResult> {
     const job = event.payload;

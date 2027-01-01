@@ -36,6 +36,12 @@ tasks:
     cmds:
       - bun run test:mutation
 
+  tla:
+    desc: Model-check tenancy, watchdog, and retry models with TLA-ts
+    cmds:
+      - bun run typecheck:models
+      - bun run test:tla
+
   lint:
     desc: Run oxlint
     cmds:

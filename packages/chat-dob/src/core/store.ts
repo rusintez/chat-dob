@@ -1,9 +1,17 @@
 import type { ISql, ISqlRow } from "./sql.ts";
 import type {
   IBridgeChatRow,
+  IBridgeCorpusGroupCursor,
+  IBridgeCorpusMediaGroup,
+  IBridgeCorpusMediaGroupsPage,
+  IBridgeCorpusMediaRow,
+  IBridgeCorpusMessageGroup,
+  IBridgeCorpusMessageGroupsPage,
+  IBridgeCorpusMessageRow,
   IBridgeEventDraft,
   IBridgeEventRow,
   IBridgeEventsPage,
+  IBridgeMediaConversionCount,
   IBridgeMediaCounts,
   IBridgeMediaDraft,
   IBridgeMediaJob,
@@ -64,6 +72,10 @@ const SCHEMA = [
     workflow_id TEXT,
     r2_key TEXT,
     error TEXT,
+    conversion_status TEXT,
+    conversion_tokens INTEGER,
+    conversion_error TEXT,
+    conversion_model TEXT,
     ts INTEGER NOT NULL,
     updated_at INTEGER NOT NULL,
     PRIMARY KEY (chat, id)
@@ -168,8 +180,32 @@ export const clampEventLimit = (limit: number) => {
   return Math.min(MAX_EVENT_LIMIT, Math.max(1, Math.floor(limit)));
 };
 
+const MEDIA_COLUMN_MIGRATIONS: readonly [string, string][] = [
+  ["conversion_status", "ALTER TABLE media ADD COLUMN conversion_status TEXT"],
+  [
+    "conversion_tokens",
+    "ALTER TABLE media ADD COLUMN conversion_tokens INTEGER",
+  ],
+  ["conversion_error", "ALTER TABLE media ADD COLUMN conversion_error TEXT"],
+  ["conversion_model", "ALTER TABLE media ADD COLUMN conversion_model TEXT"],
+];
+
+const ensureMediaColumns = (sql: ISql) => {
+  const columns = new Set(
+    sql
+      .exec<{ name: string }>("PRAGMA table_info(media)")
+      .toArray()
+      .map((row) => row.name),
+  );
+  for (const [name, statement] of MEDIA_COLUMN_MIGRATIONS) {
+    if (columns.has(name)) continue;
+    sql.exec<ISqlRow>(statement).toArray();
+  }
+};
+
 export const initBridgeSchema = (sql: ISql) => {
   for (const statement of SCHEMA) sql.exec<ISqlRow>(statement);
+  ensureMediaColumns(sql);
 };
 
 export const getMeta = ({ sql, key }: { sql: ISql; key: string }) => {
@@ -873,6 +909,232 @@ export const getMediaKindStats = (sql: ISql): IBridgeMediaKindCount[] => {
       "SELECT kind, status, COUNT(*) AS n FROM media GROUP BY kind, status ORDER BY kind, status",
     )
     .toArray();
+};
+
+export const setMediaConversion = ({
+  sql,
+  chat,
+  id,
+  status,
+  tokens,
+  error,
+  model,
+}: {
+  sql: ISql;
+  chat: string;
+  id: string;
+  status: string;
+  tokens: number | null;
+  error: string | null;
+  model: string | null;
+}) => {
+  sql
+    .exec<ISqlRow>(
+      "UPDATE media SET conversion_status = ?, conversion_tokens = ?, conversion_error = ?, conversion_model = ?, updated_at = ? WHERE chat = ? AND id = ?",
+      status,
+      tokens,
+      error === null ? null : error.slice(0, 500),
+      model,
+      Date.now(),
+      chat,
+      id,
+    )
+    .toArray();
+};
+
+export const mediaConversionStats = (
+  sql: ISql,
+): IBridgeMediaConversionCount[] => {
+  return sql
+    .exec<IBridgeMediaConversionCount>(
+      `SELECT COALESCE(conversion_status, 'none') AS status, COUNT(*) AS n,
+              COALESCE(SUM(conversion_tokens), 0) AS tokens
+       FROM media
+       GROUP BY COALESCE(conversion_status, 'none') ORDER BY status`,
+    )
+    .toArray();
+};
+
+const MAX_CORPUS_GROUPS = 50;
+
+const clampGroupLimit = (limit: number) => {
+  return Math.min(MAX_CORPUS_GROUPS, Math.max(1, Math.floor(limit)));
+};
+
+const getGroupCursorBindings = (
+  cursor: IBridgeCorpusGroupCursor | null,
+): [string, string, string] => {
+  if (!cursor) return ["", "", ""];
+  return [cursor.chat, cursor.chat, cursor.month];
+};
+
+const MESSAGE_GROUP_KEYS_SQL = `SELECT DISTINCT m.chat, strftime('%Y-%m', m.ts, 'unixepoch') AS month
+FROM messages m
+WHERE (? = '' OR (m.chat, strftime('%Y-%m', m.ts, 'unixepoch')) > (?, ?))
+ORDER BY m.chat, month LIMIT ?`;
+
+const MESSAGE_GROUP_ROWS_SQL = `SELECT m.id, m.chat, m.ts, m.from_me, m.sender, m.kind,
+       m.body, c.name AS chat_name
+FROM messages m LEFT JOIN chats c ON c.id = m.chat
+WHERE m.chat = ? AND strftime('%Y-%m', m.ts, 'unixepoch') = ?
+ORDER BY m.ts, m.id`;
+
+type IExportGroupKey = { chat: string; month: string };
+type IExportMessageRow = IStoredMessage & { chat_name: string | null };
+
+const toCorpusMessageRow = (
+  row: IExportMessageRow,
+): IBridgeCorpusMessageRow => {
+  return {
+    id: row.id,
+    chat: row.chat,
+    ts: row.ts,
+    fromMe: row.from_me === 1,
+    sender: row.sender,
+    kind: row.kind,
+    body: row.body,
+    chatName: row.chat_name,
+  };
+};
+
+export const exportMessageGroups = ({
+  sql,
+  cursor,
+  limit,
+}: {
+  sql: ISql;
+  cursor: IBridgeCorpusGroupCursor | null;
+  limit: number;
+}): IBridgeCorpusMessageGroupsPage => {
+  const capped = clampGroupLimit(limit);
+  const keys = sql
+    .exec<IExportGroupKey>(
+      MESSAGE_GROUP_KEYS_SQL,
+      ...getGroupCursorBindings(cursor),
+      capped,
+    )
+    .toArray();
+  const groups: IBridgeCorpusMessageGroup[] = keys.map((key) => {
+    const rows = sql
+      .exec<IExportMessageRow>(MESSAGE_GROUP_ROWS_SQL, key.chat, key.month)
+      .toArray()
+      .map(toCorpusMessageRow);
+    return {
+      chat: key.chat,
+      chatName: rows[0]?.chatName ?? null,
+      month: key.month,
+      rows,
+    };
+  });
+  const last = keys[keys.length - 1];
+  return {
+    groups,
+    cursor: last ? { chat: last.chat, month: last.month } : null,
+    done: keys.length < capped,
+  };
+};
+
+const MEDIA_STORED_FILTER =
+  "md.status = 'done' AND md.r2_key IS NOT NULL AND md.r2_key != ''";
+const MEDIA_ANY_FILTER =
+  "md.status != 'error' AND md.kind NOT IN ('poll', 'other')";
+
+const getMediaFilterSql = (storedOnly: boolean) => {
+  return storedOnly ? MEDIA_STORED_FILTER : MEDIA_ANY_FILTER;
+};
+
+const getMediaGroupKeysSql = (storedOnly: boolean) => {
+  const filter = getMediaFilterSql(storedOnly);
+  return `SELECT DISTINCT md.chat, strftime('%Y-%m', md.ts, 'unixepoch') AS month
+FROM media md
+WHERE ${filter}
+  AND (? = '' OR (md.chat, strftime('%Y-%m', md.ts, 'unixepoch')) > (?, ?))
+ORDER BY md.chat, month LIMIT ?`;
+};
+
+const getMediaGroupRowsSql = (storedOnly: boolean) => {
+  const filter = getMediaFilterSql(storedOnly);
+  return `SELECT md.chat, c.name AS chat_name, md.id AS message_id,
+       md.kind, md.mime, md.filename AS file_name, md.size, md.r2_key,
+       md.ts, md.from_me, md.participant, m.body
+FROM media md
+LEFT JOIN messages m ON m.chat = md.chat AND m.id = md.id
+LEFT JOIN chats c ON c.id = md.chat
+WHERE md.chat = ? AND strftime('%Y-%m', md.ts, 'unixepoch') = ?
+  AND ${filter}
+ORDER BY md.ts, md.id`;
+};
+
+type IExportMediaRow = {
+  chat: string;
+  chat_name: string | null;
+  message_id: string;
+  kind: IBridgeMediaKind;
+  mime: string | null;
+  file_name: string | null;
+  size: number | null;
+  r2_key: string | null;
+  ts: number;
+  from_me: number;
+  participant: string | null;
+  body: string | null;
+};
+
+const toCorpusMediaRow = (row: IExportMediaRow): IBridgeCorpusMediaRow => {
+  return {
+    chat: row.chat,
+    chatName: row.chat_name,
+    messageId: row.message_id,
+    kind: row.kind,
+    mime: row.mime,
+    fileName: row.file_name,
+    size: row.size,
+    r2Key: row.r2_key,
+    ts: row.ts,
+    fromMe: row.from_me === 1,
+    participant: row.participant,
+    body: row.body,
+  };
+};
+
+export const exportMediaGroups = ({
+  sql,
+  cursor,
+  limit,
+  storedOnly = true,
+}: {
+  sql: ISql;
+  cursor: IBridgeCorpusGroupCursor | null;
+  limit: number;
+  storedOnly?: boolean | undefined;
+}): IBridgeCorpusMediaGroupsPage => {
+  const capped = clampGroupLimit(limit);
+  const keys = sql
+    .exec<IExportGroupKey>(
+      getMediaGroupKeysSql(storedOnly),
+      ...getGroupCursorBindings(cursor),
+      capped,
+    )
+    .toArray();
+  const rowsSql = getMediaGroupRowsSql(storedOnly);
+  const groups: IBridgeCorpusMediaGroup[] = keys.map((key) => {
+    const rows = sql
+      .exec<IExportMediaRow>(rowsSql, key.chat, key.month)
+      .toArray()
+      .map(toCorpusMediaRow);
+    return {
+      chat: key.chat,
+      chatName: rows[0]?.chatName ?? null,
+      month: key.month,
+      rows,
+    };
+  });
+  const last = keys[keys.length - 1];
+  return {
+    groups,
+    cursor: last ? { chat: last.chat, month: last.month } : null,
+    done: keys.length < capped,
+  };
 };
 
 const mapWebhookRow = (row: IStoredWebhook) => {

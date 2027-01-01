@@ -2,8 +2,13 @@
 
 ## Package manager and runtime
 
-- Bun 1.5.0 is pinned in the root `package.json` (`packageManager: bun@1.5.0`)
-  and in CI. Use `bun`, never `npm`, `pnpm`, or `yarn`.
+Bun 1.5.0 is pinned in the root `package.json` (`packageManager: bun@1.5.0`)
+and in CI. Use `bun`, never `npm`, `pnpm`, or `yarn`.
+
+TLA-ts (`tla` devDependency, `models/*.tla.ts`) runs locally with
+`bun run test:tla`; CI runs the same command in a separate job. No JVM is
+required beyond what the `tla` package ships.
+
 - Workspaces are declared in the root `package.json`: `packages/*`, `apps/*`,
   `examples/*`. Commit `bun.lock`; CI uses `bun install --frozen-lockfile`.
 - Bun runs TypeScript directly for tests and scripts. Wrangler bundles worker
@@ -69,7 +74,8 @@
   and gates line and function coverage at 95% with
   `scripts/check-coverage.ts`. The policy excludes workerd-only runtime modules
   (`core/bridge-do.ts`, `whatsapp/wa-bridge.ts`, `whatsapp/media-workflow.ts`,
-  `telegram/bridge.ts`, `whatsapp/shims/**`), barrels and type-only files.
+  `rag/corpus-workflow.ts`, `rag/rag-index-workflow.ts`, `telegram/bridge.ts`,
+  `whatsapp/shims/**`), barrels and type-only files.
   Every other `packages/chat-dob/src` and `apps/bridge/src` file must be
   imported by tests; missing lcov data fails the gate.
 - `bun run check` ends with `test:coverage`, so CI enforces the 95% gate.

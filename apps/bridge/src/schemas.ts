@@ -234,3 +234,83 @@ export const limitBodySchema = z
     if (value === null) return DEFAULT_DRAIN_LIMIT;
     return value.limit;
   });
+
+const ragSourceQuery = z
+  .string()
+  .optional()
+  .transform((raw, ctx) => {
+    const text = raw?.trim() ?? "";
+    if (text.length === 0) return null;
+    if (text === "messages" || text === "attachments") return text;
+    ctx.addIssue({ code: "custom", message: "invalid source" });
+    return z.NEVER;
+  });
+
+const monthQuery = z
+  .string()
+  .optional()
+  .transform((raw, ctx) => {
+    const text = raw?.trim() ?? "";
+    if (text.length === 0) return null;
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(text)) {
+      ctx.addIssue({ code: "custom", message: "invalid month" });
+      return z.NEVER;
+    }
+    return text;
+  });
+
+const ragLimitQuery = createLimitQuery({ fallback: 10, max: 50 });
+
+const optionalQueryText = z
+  .string()
+  .optional()
+  .transform((raw) => {
+    const text = raw?.trim() ?? "";
+    return text.length > 0 ? text : undefined;
+  });
+
+export const ragSearchQuerySchema = z.object({
+  q: nonBlankText,
+  chat: chatQuery,
+  source: ragSourceQuery,
+  monthFrom: monthQuery,
+  monthTo: monthQuery,
+  limit: ragLimitQuery,
+});
+
+export type IRagSearchQuery = z.infer<typeof ragSearchQuerySchema>;
+
+export const ragIndexQuerySchema = z.object({
+  prefix: optionalQueryText,
+});
+
+export type IRagIndexQuery = z.infer<typeof ragIndexQuerySchema>;
+
+export const idQuerySchema = z.object({
+  id: identifier,
+});
+
+export type IIdQuery = z.infer<typeof idQuerySchema>;
+
+export const corpusObjectQuerySchema = z.object({
+  key: identifier,
+});
+
+export type ICorpusObjectQuery = z.infer<typeof corpusObjectQuerySchema>;
+
+export const corpusListQuerySchema = z.object({
+  prefix: optionalQueryText,
+  cursor: optionalQueryText,
+  limit: createLimitQuery({ fallback: 50, max: 200 }),
+});
+
+export type ICorpusListQuery = z.infer<typeof corpusListQuerySchema>;
+
+export const mediaTestQuerySchema = z.object({
+  mode: z
+    .enum(["whisper", "ocr"])
+    .optional()
+    .transform((value) => value ?? "whisper"),
+});
+
+export type IMediaTestQuery = z.infer<typeof mediaTestQuerySchema>;

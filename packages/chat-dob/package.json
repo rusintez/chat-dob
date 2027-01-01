@@ -40,6 +40,14 @@
       "types": "./dist/agents/index.d.ts",
       "import": "./dist/agents/index.js"
     },
+    "./rag": {
+      "types": "./dist/rag/index.d.ts",
+      "import": "./dist/rag/index.js"
+    },
+    "./rag/workflows": {
+      "types": "./dist/rag/workflows.d.ts",
+      "import": "./dist/rag/workflows.js"
+    },
     "./shims/ws": {
       "types": "./dist/whatsapp/shims/ws.d.ts",
       "import": "./dist/whatsapp/shims/ws.js"

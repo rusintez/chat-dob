@@ -347,7 +347,7 @@ describe("media keys and URLs", () => {
           mime: "image/png",
         }),
       ),
-    ).toBe("media/1203_g.us/ABC.pdf");
+    ).toBe("media/default/1203_g.us/ABC.pdf");
     expect(
       getMediaObjectKey(
         createJob({
@@ -357,7 +357,7 @@ describe("media keys and URLs", () => {
           mime: "application/pdf",
         }),
       ),
-    ).toBe("media/1203_g.us/ABC.pdf");
+    ).toBe("media/default/1203_g.us/ABC.pdf");
     expect(
       getMediaObjectKey(
         createJob({
@@ -367,7 +367,7 @@ describe("media keys and URLs", () => {
           mime: "image/png",
         }),
       ),
-    ).toBe("media/1203_g.us/ABC.png");
+    ).toBe("media/default/1203_g.us/ABC.png");
     expect(
       getMediaObjectKey(
         createJob({
@@ -377,7 +377,7 @@ describe("media keys and URLs", () => {
           mime: "IMAGE/JPEG",
         }),
       ),
-    ).toBe("media/1203_g.us/ABC.jpg");
+    ).toBe("media/default/1203_g.us/ABC.jpg");
     expect(
       getMediaObjectKey(
         createJob({
@@ -387,7 +387,7 @@ describe("media keys and URLs", () => {
           mime: null,
         }),
       ),
-    ).toBe("media/1203_g.us/ABC");
+    ).toBe("media/default/1203_g.us/ABC");
     expect(
       getMediaObjectKey(
         createJob({
@@ -397,7 +397,7 @@ describe("media keys and URLs", () => {
           mime: null,
         }),
       ),
-    ).toBe("media/1203_g.us/ABC.b_c");
+    ).toBe("media/default/1203_g.us/ABC.b_c");
     expect(
       getMediaObjectKey(
         createJob({
@@ -407,7 +407,7 @@ describe("media keys and URLs", () => {
           mime: null,
         }),
       ),
-    ).toBe("media/unknown/unknown");
+    ).toBe("media/default/unknown/unknown");
     expect(
       getMediaObjectKey(
         createJob({
@@ -417,24 +417,44 @@ describe("media keys and URLs", () => {
           mime: null,
         }),
       ),
-    ).toBe(`media/${"a".repeat(100)}/${"b".repeat(100)}`);
+    ).toBe(`media/default/${"a".repeat(100)}/${"b".repeat(100)}`);
   });
 
-  it("creates stable workflow ids from chat and message", async () => {
+  it("creates stable tenant-scoped workflow ids", async () => {
     const first = await createMediaWorkflowId({
+      tenantId: "alpha",
       chat: "1203@g.us",
       messageId: "ABC",
     });
     const second = await createMediaWorkflowId({
+      tenantId: " alpha ",
+      chat: "1203@g.us",
+      messageId: "ABC",
+    });
+    const defaulted = await createMediaWorkflowId({
+      chat: "1203@g.us",
+      messageId: "ABC",
+    });
+    const explicitDefault = await createMediaWorkflowId({
+      tenantId: "default",
+      chat: "1203@g.us",
+      messageId: "ABC",
+    });
+    const otherTenant = await createMediaWorkflowId({
+      tenantId: "beta",
       chat: "1203@g.us",
       messageId: "ABC",
     });
     const other = await createMediaWorkflowId({
+      tenantId: "alpha",
       chat: "1203@g.us",
       messageId: "XYZ",
     });
     expect(first).toBe(second);
+    expect(defaulted).toBe(explicitDefault);
+    expect(first).not.toBe(otherTenant);
     expect(first).not.toBe(other);
+    expect(defaulted).not.toBe(otherTenant);
     expect(first).toMatch(/^media-[0-9a-f]{32}$/);
   });
 

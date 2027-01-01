@@ -1,3 +1,4 @@
+export * from "./core/base64.ts";
 export * from "./core/client.ts";
 export * from "./core/connection-policy.ts";
 export * from "./core/delivery.ts";

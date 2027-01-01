@@ -1,9 +1,10 @@
+import { decodeBase64 } from "@rusintez/chat-dob";
+
 import { getTgStub } from "../env.ts";
 import { assertHttp } from "../errors.ts";
 import { getDriverStub, type IContext } from "../http.ts";
 import type { IMediaFileQuery } from "../schemas.ts";
 import { buildMediaHeaders } from "../media.ts";
-import { decodeBase64 } from "../utils.ts";
 
 const streamStoredMedia = async (c: IContext, query: IMediaFileQuery) => {
   const stub = getDriverStub(c);

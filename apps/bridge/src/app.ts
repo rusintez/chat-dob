@@ -6,6 +6,7 @@ import type { IBridgeHonoEnv } from "./http.ts";
 import { assignDriver, setNoStoreHeader } from "./middleware.ts";
 import { createDriverRoutes } from "./routes/driver.ts";
 import { handleTgMediaRoute } from "./routes/media.ts";
+import { createRagRoutes } from "./routes/rag.ts";
 import { createTelegramRoutes } from "./routes/telegram.ts";
 import { mediaFileQuerySchema } from "./schemas.ts";
 import { renderLogPage, renderQrPage, renderStatusPage } from "./ui.ts";
@@ -20,6 +21,7 @@ export const createApp = () =>
     .get("/log", (c) => c.html(renderLogPage()))
     .get("/qr", (c) => c.html(renderQrPage()))
     .route("/", createDriverRoutes())
+    .route("/", createRagRoutes())
     .route("/telegram", createTelegramRoutes())
     .get(
       "/telegram/media",
@@ -30,7 +32,9 @@ export const createApp = () =>
       (c) => handleTgMediaRoute(c, c.req.valid("query")),
     )
     .route("/api/whatsapp", createDriverRoutes())
+    .route("/api/whatsapp", createRagRoutes())
     .route("/api/telegram", createDriverRoutes())
+    .route("/api/telegram", createRagRoutes())
     .route("/api/telegram", createTelegramRoutes())
     .notFound((c) => c.json({ error: "not found" }, 404))
     .onError((error, c) => {

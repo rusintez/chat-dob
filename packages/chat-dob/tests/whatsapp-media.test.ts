@@ -264,7 +264,7 @@ describe("media URLs and keys", () => {
         mime: "text/plain",
         fileName: "hello.txt",
       }),
-    ).toBe("media/1203_g.us/ABC.txt");
+    ).toBe("media/default/1203_g.us/ABC.txt");
     expect(
       getMediaObjectKey({
         ...job,
@@ -273,7 +273,7 @@ describe("media URLs and keys", () => {
         mime: "image/png",
         fileName: null,
       }),
-    ).toBe("media/1203_g.us/ABC.png");
+    ).toBe("media/default/1203_g.us/ABC.png");
     expect(
       getMediaObjectKey({
         ...job,
@@ -282,7 +282,7 @@ describe("media URLs and keys", () => {
         mime: "application/octet-stream",
         fileName: null,
       }),
-    ).toBe("media/1203_g.us/ABC");
+    ).toBe("media/default/1203_g.us/ABC");
     const first = await createMediaWorkflowId({
       chat: "1203@g.us",
       messageId: "ABC",

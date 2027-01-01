@@ -18,6 +18,9 @@
     "!packages/chat-dob/src/whatsapp/wa-bridge.ts",
     "!packages/chat-dob/src/whatsapp/wa-types.ts",
     "!packages/chat-dob/src/whatsapp/shims/**",
+    "!packages/chat-dob/src/rag/corpus-workflow.ts",
+    "!packages/chat-dob/src/rag/rag-index-workflow.ts",
+    "!packages/chat-dob/src/rag/workflows.ts",
     "!packages/chat-dob/src/**/index.ts",
     "!apps/bridge/src/index.ts",
     "!**/*.d.ts"
