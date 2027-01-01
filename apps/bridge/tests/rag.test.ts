@@ -70,13 +70,12 @@ const createFakeCorpusBucket = (
       const limit = options?.limit ?? 50;
       const page = keys.slice(start, start + limit);
       const truncated = start + limit < keys.length;
+      const includeMetadata = options?.include?.includes("customMetadata");
       return {
         objects: page.map((key) => {
           const found = objects.get(key);
-          return {
-            key,
-            customMetadata: found?.metadata ?? {},
-          };
+          if (!includeMetadata) return { key };
+          return { key, customMetadata: found?.metadata ?? {} };
         }),
         truncated,
         cursor: truncated ? String(start + limit) : undefined,
@@ -534,6 +533,7 @@ describe("corpus object and list routes", () => {
     expect(fake.lists[0]).toEqual({
       prefix: "corpus/team/wa/",
       limit: 1,
+      include: ["customMetadata"],
     });
     const second = await app.request("/corpus/list?limit=1&cursor=1", {}, env);
     expect(await second.json()).toEqual({
@@ -545,6 +545,7 @@ describe("corpus object and list routes", () => {
       prefix: "corpus/team/wa/",
       limit: 1,
       cursor: "1",
+      include: ["customMetadata"],
     });
     const forbidden = await app.request(
       "/corpus/list?prefix=corpus/other/wa/",

@@ -124,8 +124,8 @@ export class RagIndexWorkflow extends WorkflowEntrypoint<
   }): Promise<IRagPage> {
     const listed = await env.CORPUS_BUCKET.list(
       cursor
-        ? { prefix, cursor, limit: PAGE_SIZE }
-        : { prefix, limit: PAGE_SIZE },
+        ? { prefix, cursor, limit: PAGE_SIZE, include: ["customMetadata"] }
+        : { prefix, limit: PAGE_SIZE, include: ["customMetadata"] },
     );
     const uploaded = await Promise.all(
       listed.objects.map((object) =>

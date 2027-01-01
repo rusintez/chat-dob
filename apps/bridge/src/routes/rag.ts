@@ -249,6 +249,7 @@ const listCorpusRoute = async (c: IContext, query: ICorpusListQuery) => {
   const listed = await bucket.list({
     prefix,
     limit: query.limit,
+    include: ["customMetadata"],
     ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
   });
   return c.json({

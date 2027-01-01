@@ -79,6 +79,8 @@ export type IRagCorpusObject = {
   readonly customMetadata?: Record<string, string> | undefined;
 };
 
+export type IRagCorpusListInclude = "httpMetadata" | "customMetadata";
+
 export type IRagCorpusListedObject = {
   readonly key: string;
   readonly customMetadata?: Record<string, string> | undefined;
@@ -98,6 +100,7 @@ export type IRagCorpusBucket = {
     readonly prefix?: string;
     readonly cursor?: string;
     readonly limit?: number;
+    readonly include?: readonly IRagCorpusListInclude[] | undefined;
   }): Promise<{
     readonly objects: readonly IRagCorpusListedObject[];
     readonly truncated: boolean;
